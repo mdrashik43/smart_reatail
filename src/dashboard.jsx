@@ -15,7 +15,7 @@ function Count({ v }) {
   return bdt(n)
 }
 const Kpi = ({ k, v, n, share, c, on }) => (
-  <div className="card kpi"><div className="k">{k}</div><div className="v" style={c ? { color: c } : null}><Count v={v} /></div><div className="n">{n}</div>
+  <div className="card kpi" style={{ '--c': c || 'var(--brand)' }}><div className="k">{k}</div><div className="v" style={c ? { color: c } : null}><Count v={v} /></div><div className="n">{n}</div>
     {share != null && <div className="meter"><i style={{ width: (on ? Math.min(100, share) : 0) + '%', background: c || 'var(--brand)' }} /></div>}</div>
 )
 
@@ -26,14 +26,17 @@ function Forecast({ ms }) {
   const sd = 1.28 * Math.sqrt(sum(ms, x => x.m.sigma ** 2)), mx = Math.max(...hist, ...fc.map(v => v + sd)) * 1.08 || 1
   const [hv, setHv] = useState(null), vals = [...hist, ...fc]
   const x = i => 30 + i * (W - 60) / (2 * H - 1), y = v => T - 26 - v / mx * (T - 50)
-  const hp = hist.map((v, i) => `${x(i)},${y(v)}`), fp = [hp[H - 1], ...fc.map((v, i) => `${x(H + i)},${y(v)}`)]
+  const sm = ps => ps.map((p, i) => { if (!i) return `M${p[0]},${p[1]}`; const q = ps[i - 1], c = (q[0] + p[0]) / 2; return `C${c},${q[1]} ${c},${p[1]} ${p[0]},${p[1]}` }).join(' ')
+  const hp = hist.map((v, i) => [x(i), y(v)]), fp = [hp[H - 1], ...fc.map((v, i) => [x(H + i), y(v)])], base = T - 26
   const band = [...fc.map((v, i) => `${x(H + i)},${y(v + sd)}`), ...fc.map((v, i) => `${x(H + i)},${y(Math.max(0, v - sd))}`).reverse()].join(' ')
   return (
     <svg viewBox={`0 0 ${W} ${T}`} width="100%" role="img" aria-label="Units sold per day: last 30 days and 30-day forecast" onMouseLeave={() => setHv(null)} onMouseMove={e => { const r = e.currentTarget.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * W; setHv(Math.max(0, Math.min(2 * H - 1, Math.round((px - 30) * (2 * H - 1) / (W - 60))))) }}>
       {[0, .25, .5, .75, 1].map(f => <g key={f}><line x1="30" x2={W - 30} y1={y(mx * f / 1.08)} y2={y(mx * f / 1.08)} stroke="var(--line)" /><text x="0" y={y(mx * f / 1.08) + 4} fontSize="10" fill="var(--mute)">{Math.round(mx * f / 1.08)}</text></g>)}
       <polygon className="fadein" style={{ animationDelay: "1.1s" }} points={band} fill="var(--lo)" opacity=".14" />
-      <polyline className="draw" pathLength="1" points={hp.join(' ')} fill="none" stroke="var(--navy)" strokeWidth="2.2" />
-      <polyline className="fadein" style={{ animationDelay: "1.2s" }} points={fp.join(' ')} fill="none" stroke="var(--lo)" strokeWidth="2.2" strokeDasharray="5 4" />
+      <defs><linearGradient id="ga" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style={{ stopColor: 'var(--brand)', stopOpacity: .28 }} /><stop offset="1" style={{ stopColor: 'var(--brand)', stopOpacity: 0 }} /></linearGradient></defs>
+      <path className="fadein" style={{ animationDelay: '.9s' }} d={`${sm(hp)} L${x(H - 1)},${base} L${x(0)},${base} Z`} fill="url(#ga)" />
+      <path className="draw" pathLength="1" d={sm(hp)} fill="none" stroke="var(--brand)" strokeWidth="2.6" strokeLinecap="round" />
+      <path className="fadein" style={{ animationDelay: '1.2s' }} d={sm(fp)} fill="none" stroke="var(--lo)" strokeWidth="2.6" strokeLinecap="round" strokeDasharray="6 5" />
       <line x1={x(H - .5)} x2={x(H - .5)} y1="8" y2={T - 26} stroke="var(--mute)" strokeDasharray="2 3" />
       {hv != null && <g pointerEvents="none"><line x1={x(hv)} x2={x(hv)} y1="8" y2={T - 26} stroke="var(--brand)" /><circle cx={x(hv)} cy={y(vals[hv])} r="5" fill="var(--card)" stroke="var(--brand)" strokeWidth="2.5" />
         <rect x={Math.min(x(hv) + 10, W - 168)} y="10" width="158" height="22" rx="5" fill="var(--navy)" /><text x={Math.min(x(hv) + 18, W - 160)} y="25" fontSize="11" fill="#fff">{hv < H ? `${H - hv}d ago` : `In ${hv - H + 1}d`}: {Math.round(vals[hv])} units{hv >= H ? ' (forecast)' : ''}</text></g>}
@@ -88,7 +91,7 @@ export function Dashboard({ products, sales }) {
       <div className="r2">
         <div className="card"><div className="ch"><h2>Demand forecast</h2><span className="n">Next 30 days: <b>{Math.round(mu).toLocaleString('en-IN')} units</b> ({Math.max(0, Math.round(mu - sd)).toLocaleString('en-IN')}–{Math.round(mu + sd).toLocaleString('en-IN')})</span></div>
           <Forecast ms={ms} />
-          <div className="lg"><span><i style={{ background: 'var(--navy)' }} />Sales (sample history)</span><span><i style={{ background: 'var(--lo)' }} />Forecast</span><span><i style={{ background: 'var(--lo)', opacity: .25 }} />80% range</span></div></div>
+          <div className="lg"><span><i style={{ background: 'var(--brand)' }} />Sales (sample history)</span><span><i style={{ background: 'var(--lo)' }} />Forecast</span><span><i style={{ background: 'var(--lo)', opacity: .25 }} />80% range</span></div></div>
         <div className="card"><h2>Inventory value by risk</h2><div style={{ display: 'flex', justifyContent: 'center' }}><Ring data={dist} on={on} /></div>
           {dist.map(([l, v]) => <div className="lr" key={l}><span><i className="dot" style={{ background: COL[l] }} />{l}</span><b>{bdt(v)}</b></div>)}</div>
       </div>

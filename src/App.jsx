@@ -3,6 +3,7 @@ import { ImportPage, LossCenter, Actions, Claims, Ledger, CFG0 } from './loss'
 import { Simulator, Redistribution, Assistant } from './extra'
 import { Predictions } from './predict.jsx'
 import { Dashboard } from './dashboard.jsx'
+import { Settings } from './settings.jsx'
 import { seed, analyse, recs, bdt, daysTo, sum } from './engine'
 
 function toThumb(file) {
@@ -27,7 +28,24 @@ function toThumb(file) {
 }
 const Thumb = ({ src, name }) => (src ? <img className="thumb" src={src} alt={name} /> : <div className="thumb ph">{name.slice(0, 1)}</div>)
 
-const NAV = [['dashboard', '◈  Dashboard'], ['predictions', '◬  Prediction Center'], ['inventory', '▤  Inventory'], ['import', '⤒  Import CSV'], ['loss', '⚠  Loss Center'], ['actions', '☑  Action Center'], ['claims', '✉  Supplier Claims'], ['ledger', '◎  Recovery Ledger'], ['recommendations', '✦  Recommendations'], ['simulator', '⇄  What-If Simulator'], ['redistribution', '⇆  Stock Redistribution'], ['assistant', '✧  AI Assistant'], ['sales', '◔  Sales']]
+const GROUPS = [
+  ['Overview', [['dashboard', 'Dashboard']]],
+  ['Intelligence', [['predictions', 'Prediction Center'], ['loss', 'Loss Center'], ['assistant', 'AI Assistant']]],
+  ['Inventory', [['inventory', 'Inventory'], ['import', 'Import CSV'], ['sales', 'Sales']]],
+  ['Optimization', [['recommendations', 'Recommendations'], ['actions', 'Action Center'], ['simulator', 'What-If Simulator'], ['redistribution', 'Stock Redistribution']]],
+  ['Financials', [['ledger', 'Recovery Ledger'], ['claims', 'Supplier Claims']]],
+  ['Administration', [['settings', 'Settings']]],
+]
+const NAV = GROUPS.flatMap(g => g[1])
+const ICONS = {
+  dashboard: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z', predictions: 'M3 17l6-6 4 4 8-8 M15 7h6v6', loss: 'M12 3l10 18H2z M12 10v5 M12 18h.01',
+  assistant: 'M4 5h16v11H9l-5 4z', inventory: 'M3 8l9-5 9 5v8l-9 5-9-5z M3 8l9 5 9-5 M12 13v8', import: 'M12 16V4 M7 9l5-5 5 5 M4 20h16',
+  sales: 'M5 20V10 M12 20V4 M19 20v-7', recommendations: 'M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z', actions: 'M4 4h16v16H4z M8 12l3 3 5-6',
+  simulator: 'M4 7h10 M18 7h2 M4 17h2 M10 17h10 M14 5v4 M6 15v4', redistribution: 'M4 8h14 M14 4l4 4-4 4 M20 16H6 M10 12l-4 4 4 4',
+  ledger: 'M5 4h12a2 2 0 012 2v14H7a2 2 0 01-2-2z M9 8h6 M9 12h6', claims: 'M3 6h18v12H3z M3 7l9 6 9-6',
+  settings: 'M12 9a3 3 0 100 6 3 3 0 000-6z M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M19 5l-2 2 M7 17l-2 2',
+}
+const Ico = ({ id }) => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[id]} /></svg>
 const COL = { High: 'var(--hi)', Medium: 'var(--md)', Low: 'var(--lo)', Safe: 'var(--ok)' }
 
 function useHash() {
@@ -280,18 +298,27 @@ export default function App() {
   return (
     <div className="app">
       <header className="top">
-        <div className="logo">StockSave <span>AI</span></div>
+        <div className="logo"><i className="mark" />StockSave <span>AI</span></div>
         <button className={'burger' + (open ? ' x' : '')} aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} onClick={() => setOpen(o => !o)}><span /><span /><span /></button>
       </header>
       <div className={'scrim' + (open ? ' on' : '')} onClick={() => setOpen(false)} />
       <nav className={open ? 'open' : ''}>
-        <div className="logo">StockSave <span>AI</span></div>
-        {NAV.map(([id, label]) => <a key={id} href={'#' + id} onClick={() => setOpen(false)} className={id === page ? 'on' : ''}>{label}</a>)}
+        <div className="logo"><i className="mark" />StockSave <span>AI</span></div>
+        {GROUPS.map(([g, items]) => (
+          <div className={'grp' + (g === 'Intelligence' ? ' core' : '')} key={g}>
+            <div className="gh">{g}</div>
+            {items.map(([id, label]) => <a key={id} href={'#' + id} onClick={() => setOpen(false)} className={id === page ? 'on' : ''}><Ico id={id} /><span>{label}</span></a>)}
+          </div>
+        ))}
       <div className="theme" role="group" aria-label="Theme">
-          {['light', 'dark'].map(t => <button key={t} className={t === theme ? 'on' : ''} aria-pressed={t === theme} onClick={() => setTheme(t)}>{t === 'light' ? '☀ Light' : '☾ Dark'}</button>)}
+          {['light', 'dark'].map(t => <button key={t} className={t === theme ? 'on' : ''} aria-label={t + ' theme'} aria-pressed={t === theme} onClick={() => setTheme(t)}>{t === 'light' ? '☀' : '☾'}</button>)}
         </div>
       </nav>
       <main key={page}>
+        <div className="topbar"><div className="crumb">{GROUPS.find(g => g[1].some(i => i[0] === page))[0]} <span>/</span> <b>{NAV.find(n => n[0] === page)[1]}</b></div>
+        <label className="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
+          <input list="pg" aria-label="Search pages" placeholder="Search pages" onChange={e => { const m = NAV.find(n => n[1].toLowerCase() === e.target.value.toLowerCase()); if (m) { location.hash = m[0]; e.target.value = '' } }} />
+          <datalist id="pg">{NAV.map(n => <option key={n[0]} value={n[1]} />)}</datalist></label></div>
         {page === 'dashboard' && <Dashboard products={products} sales={sales} />}
         {page === 'inventory' && <Inventory products={products} onAdd={addProduct} onDelete={delProduct} onUpdate={updateProduct} />}
         {page === 'predictions' && <Predictions products={products} />}
@@ -304,6 +331,7 @@ export default function App() {
         {page === 'actions' && <Actions s={store} />}
         {page === 'claims' && <Claims s={store} />}
         {page === 'ledger' && <Ledger s={store} />}
+        {page === 'settings' && <Settings s={store} />}
         {page === 'sales' && <Sales products={products} sales={sales} onSale={recordSale} />}
       </main>
     </div>
