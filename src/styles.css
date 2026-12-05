@@ -63,3 +63,11 @@ main>*,.grid>*{animation:rise .55s cubic-bezier(.2,.8,.2,1) both}main>:nth-child
 .send{display:flex;gap:8px}.chatin{font-family:Inter,"Noto Sans Bengali",system-ui,sans-serif}
 input[type=range]{padding:0;accent-color:var(--brand)}
 tr.best{background:var(--brand2)}
+
+tr.clickable{cursor:pointer}tr.open{background:var(--brand2)}
+tr.detail,tr.detail:hover{background:transparent}tr.detail td{background:var(--bg);padding:18px}
+.edit{animation:rise .3s both}.brow{margin-bottom:8px}.actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+
+.thumb{width:40px;height:40px;border-radius:10px;object-fit:cover;flex:none;border:1px solid var(--line)}
+.thumb.ph{display:flex;align-items:center;justify-content:center;background:var(--brand2);color:var(--brand);font-weight:700}
+.pc{display:flex;gap:10px;align-items:center}.photo{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.photo input[type=file]{padding:6px;width:auto;max-width:220px}
