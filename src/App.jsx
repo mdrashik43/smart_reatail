@@ -27,6 +27,13 @@ function useHash() {
   return FLAT.some(i => i[0] === h) ? h : 'dashboard'
 }
 
+function useMobile() {
+  const q = '(max-width: 820px)'
+  const [m, setM] = useState(() => matchMedia(q).matches)
+  useEffect(() => { const mq = matchMedia(q), f = () => setM(mq.matches); mq.addEventListener('change', f); return () => mq.removeEventListener('change', f) }, [])
+  return m
+}
+
 function Bg() {
   const ref = useRef(null)
   useEffect(() => {
@@ -56,18 +63,20 @@ function Bg() {
   return <canvas ref={ref} className="bgc" aria-hidden="true" />
 }
 
-function Sidebar({ page, col, setCol, theme, setTheme }) {
+function Sidebar({ page, col, setCol, theme, setTheme, mob, open, onClose }) {
   const [shut, setShut] = useState({})
   useEffect(() => {
     const g = GROUPS.find(([, items]) => items.some(i => i[0] === page))
     if (g) setShut(s => (s[g[0]] ? { ...s, [g[0]]: false } : s))
   }, [page])
   return (
-    <aside className={'side' + (col ? ' col' : '')}>
+    <aside id="sidemenu" className={'side' + (col && !mob ? ' col' : '') + (open ? ' open' : '')} aria-label="Main menu">
       <div className="brand">
         <svg width="30" height="30" viewBox="0 0 24 24" fill="none" strokeWidth="2.4" style={{ stroke: 'var(--brand)', flex: 'none' }}><path d="M4 20V10M10 20V4M16 20v-8M22 20H2" /></svg>
         <span className="nm">StockSave <span className="ai">AI</span></span>
-        <button className="iconbtn sm" onClick={() => setCol(!col)} aria-label={col ? 'Expand sidebar' : 'Collapse sidebar'} title={col ? 'Expand sidebar' : 'Collapse sidebar'}>{col ? '»' : '«'}</button>
+        {mob
+          ? <button className="iconbtn sm" onClick={onClose} aria-label="Close menu">✕</button>
+          : <button className="iconbtn sm" onClick={() => setCol(!col)} aria-label={col ? 'Expand sidebar' : 'Collapse sidebar'} title={col ? 'Expand sidebar' : 'Collapse sidebar'}>{col ? '»' : '«'}</button>}
       </div>
       {GROUPS.map(([g, items]) => {
         const here = items.some(i => i[0] === page), closed = !!shut[g]
@@ -79,7 +88,7 @@ function Sidebar({ page, col, setCol, theme, setTheme }) {
             </button>
             <div className={'gi' + (closed ? ' shut' : '')}>
               <div className="gin">
-                {items.map(([id, label, ic]) => <a key={id} href={'#' + id} className={id === page ? 'on' : ''} title={label}><span className="ic">{ic}</span><span className="lbl">{label}</span></a>)}
+                {items.map(([id, label, ic]) => <a key={id} href={'#' + id} onClick={onClose} className={id === page ? 'on' : ''} title={label}><span className="ic">{ic}</span><span className="lbl">{label}</span></a>)}
               </div>
             </div>
           </div>
@@ -94,12 +103,13 @@ function Sidebar({ page, col, setCol, theme, setTheme }) {
   )
 }
 
-function Topbar({ cfg, alerts }) {
+function Topbar({ cfg, alerts, onMenu, open }) {
   const [q, setQ] = useState('')
   const hits = q.trim() ? FLAT.filter(i => i[1].toLowerCase().includes(q.trim().toLowerCase())) : []
   const ini = (cfg.bizName || 'SS').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase()
   return (
     <div className="topbar">
+      <button className="iconbtn burger" onClick={onMenu} aria-label="Open menu" aria-expanded={open} aria-controls="sidemenu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" style={{ stroke: 'currentColor' }} aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg></button>
       <div className="search">
         <input placeholder="Search pages…" value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && hits[0]) { location.hash = '#' + hits[0][0]; setQ('') } }} />
         {hits.length > 0 && <div className="sres">{hits.map(h => <a key={h[0]} href={'#' + h[0]} onClick={() => setQ('')}>{h[1]}</a>)}</div>}
@@ -120,6 +130,16 @@ export default function App() {
   const [ledger, setLedger] = useState([])
   const [cfg, setCfg] = useState(CFG0)
   const [col, setCol] = useState(false)
+  const mob = useMobile()
+  const [open, setOpen] = useState(false)
+  useEffect(() => { setOpen(false) }, [page])
+  useEffect(() => { if (!mob) setOpen(false) }, [mob])
+  useEffect(() => {
+    const k = e => e.key === 'Escape' && setOpen(false)
+    document.body.style.overflow = open ? 'hidden' : ''
+    addEventListener('keydown', k)
+    return () => { removeEventListener('keydown', k); document.body.style.overflow = '' }
+  }, [open])
   const [theme, setTheme] = useState(() => { try { return localStorage.getItem('ss-theme') || 'dark' } catch { return 'dark' } })
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -160,9 +180,10 @@ export default function App() {
     <>
       <Bg />
       <div className="shell">
-        <Sidebar page={page} col={col} setCol={setCol} theme={theme} setTheme={setTheme} />
+        <div className={'scrim' + (open ? ' on' : '')} onClick={() => setOpen(false)} />
+        <Sidebar page={page} col={col} setCol={setCol} theme={theme} setTheme={setTheme} mob={mob} open={open} onClose={() => setOpen(false)} />
         <div className="content">
-          <Topbar cfg={cfg} alerts={alerts} />
+          <Topbar cfg={cfg} alerts={alerts} onMenu={() => setOpen(true)} open={open} />
           <main key={page}>
             {page === 'dashboard' && <Dashboard products={products} sales={sales} actions={actions} cfg={cfg} />}
             {page === 'loss' && <LossCenter s={store} />}
