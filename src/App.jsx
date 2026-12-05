@@ -1,4 +1,5 @@
 import { Fragment, useState, useEffect } from 'react'
+import { ImportPage, LossCenter, Actions, Claims, Ledger, CFG0 } from './loss'
 import { Simulator, Redistribution, Assistant } from './extra'
 import { seed, analyse, recs, bdt, daysTo, sum } from './engine'
 
@@ -24,7 +25,7 @@ function toThumb(file) {
 }
 const Thumb = ({ src, name }) => (src ? <img className="thumb" src={src} alt={name} /> : <div className="thumb ph">{name.slice(0, 1)}</div>)
 
-const NAV = [['dashboard', '◈  Dashboard'], ['inventory', '▤  Inventory'], ['recommendations', '✦  AI Recommendations'], ['simulator', '⇄  What-If Simulator'], ['redistribution', '⇆  Stock Redistribution'], ['assistant', '✧  AI Assistant'], ['sales', '◔  Sales']]
+const NAV = [['dashboard', '◈  Dashboard'], ['inventory', '▤  Inventory'], ['import', '⤒  Import CSV'], ['loss', '⚠  Loss Center'], ['actions', '☑  Action Center'], ['claims', '✉  Supplier Claims'], ['ledger', '◎  Recovery Ledger'], ['recommendations', '✦  AI Recommendations'], ['simulator', '⇄  What-If Simulator'], ['redistribution', '⇆  Stock Redistribution'], ['assistant', '✧  AI Assistant'], ['sales', '◔  Sales']]
 const COL = { High: 'var(--hi)', Medium: 'var(--md)', Low: 'var(--lo)', Safe: 'var(--ok)' }
 
 function useHash() {
@@ -299,6 +300,11 @@ export default function App() {
   const page = useHash()
   const [products, setProducts] = useState(seed)
   const [sales, setSales] = useState([])
+  const [issues, setIssues] = useState([])
+  const [actions, setActions] = useState([])
+  const [ledger, setLedger] = useState([])
+  const [cfg, setCfg] = useState(CFG0)
+  const store = { products, setProducts, issues, setIssues, actions, setActions, ledger, setLedger, cfg, setCfg }
 
   const addProduct = p => setProducts(ps => {
     const id = Math.max(...ps.map(x => x.id), 0) + 1
@@ -338,6 +344,11 @@ export default function App() {
         {page === 'simulator' && <Simulator products={products} />}
         {page === 'redistribution' && <Redistribution products={products} />}
         {page === 'assistant' && <Assistant products={products} />}
+        {page === 'import' && <ImportPage s={store} />}
+        {page === 'loss' && <LossCenter s={store} />}
+        {page === 'actions' && <Actions s={store} />}
+        {page === 'claims' && <Claims s={store} />}
+        {page === 'ledger' && <Ledger s={store} />}
         {page === 'sales' && <Sales products={products} sales={sales} onSale={recordSale} />}
       </main>
     </div>

@@ -14,6 +14,11 @@ Round 1 prototype. Runs entirely in the browser on sample data. The Django REST 
 - What-If Simulator: compare discount levels and see the projected financial outcome
 - Stock Redistribution: transfer plans from the warehouse to outlets with spare demand (sample outlet data)
 - AI Assistant: English and Bangla questions answered from live inventory data (keyword-based, no LLM yet)
+- CSV import with column mapping and row validation
+- Loss Center: expiry, expired, slow-moving/dead stock, overstock, damaged stock and stock discrepancies, ranked by exposure weighted for urgency
+- Action Center: assign, set deadlines, record outcomes (confirmation before writing to the ledger)
+- Supplier claim documents (English and Bangla template, printable)
+- Recovery Ledger: prevented losses, supplier credit, write-offs and unresolved risk kept separate
 - Sales that deduct from the earliest-expiring batch first
 
 ## Run
