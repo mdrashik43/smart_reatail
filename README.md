@@ -8,6 +8,7 @@ Supports UN SDG 12.3 (reducing food loss along supply chains).
 Round 1 prototype. Runs entirely in the browser on sample data. The Django REST + PostgreSQL backend is planned and not yet built.
 
 ## Features
+- Prediction Center: 7/15/30-day demand forecasts with ranges, expiry-loss predictions (expected unsold units, chance, loss in BDT) and forecast accuracy measured on a 14-day holdout against a simple baseline
 - Dashboard with exposure, expired loss and recovered value kept as separate numbers
 - Batch-wise inventory with risk levels (sales velocity x days to expiry, FEFO allocation)
 - Rule-based recommendations (discount, bundle, supplier return, prioritise), each with a reason

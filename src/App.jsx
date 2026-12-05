@@ -1,6 +1,8 @@
 import { Fragment, useState, useEffect } from 'react'
 import { ImportPage, LossCenter, Actions, Claims, Ledger, CFG0 } from './loss'
 import { Simulator, Redistribution, Assistant } from './extra'
+import { Predictions } from './predict.jsx'
+import { Dashboard } from './dashboard.jsx'
 import { seed, analyse, recs, bdt, daysTo, sum } from './engine'
 
 function toThumb(file) {
@@ -25,7 +27,7 @@ function toThumb(file) {
 }
 const Thumb = ({ src, name }) => (src ? <img className="thumb" src={src} alt={name} /> : <div className="thumb ph">{name.slice(0, 1)}</div>)
 
-const NAV = [['dashboard', '◈  Dashboard'], ['inventory', '▤  Inventory'], ['import', '⤒  Import CSV'], ['loss', '⚠  Loss Center'], ['actions', '☑  Action Center'], ['claims', '✉  Supplier Claims'], ['ledger', '◎  Recovery Ledger'], ['recommendations', '✦  AI Recommendations'], ['simulator', '⇄  What-If Simulator'], ['redistribution', '⇆  Stock Redistribution'], ['assistant', '✧  AI Assistant'], ['sales', '◔  Sales']]
+const NAV = [['dashboard', '◈  Dashboard'], ['predictions', '◬  Prediction Center'], ['inventory', '▤  Inventory'], ['import', '⤒  Import CSV'], ['loss', '⚠  Loss Center'], ['actions', '☑  Action Center'], ['claims', '✉  Supplier Claims'], ['ledger', '◎  Recovery Ledger'], ['recommendations', '✦  Recommendations'], ['simulator', '⇄  What-If Simulator'], ['redistribution', '⇆  Stock Redistribution'], ['assistant', '✧  AI Assistant'], ['sales', '◔  Sales']]
 const COL = { High: 'var(--hi)', Medium: 'var(--md)', Low: 'var(--lo)', Safe: 'var(--ok)' }
 
 function useHash() {
@@ -59,71 +61,6 @@ const Badge = ({ l }) => <span className={'b ' + l}>{l}</span>
 const Stat = ({ k, v, n, money }) => (
   <div className="card"><div className="k">{k}</div><div className="v"><Num v={v} money={money} /></div><div className="n">{n}</div></div>
 )
-
-function Donut({ data }) {
-  const C = 339.3, t = sum(data, x => x[1]) || 1
-  let o = 0
-  return (
-    <svg className="donut" width="170" height="170" viewBox="0 0 140 140">
-      <circle cx="70" cy="70" r="54" style={{ stroke: 'var(--line)' }} />
-      {data.map(([l, c]) => {
-        const len = c / t * C, off = o
-        o += len
-        return <circle key={l} className="seg" cx="70" cy="70" r="54" strokeDasharray={`${len} ${C - len}`} strokeDashoffset={-off} transform="rotate(-90 70 70)" style={{ stroke: COL[l] }} />
-      })}
-      <text x="70" y="68" textAnchor="middle" fontSize="26">{t}</text>
-      <text x="70" y="86" textAnchor="middle" fontSize="9" style={{ fill: 'var(--mute)', fontWeight: 500 }}>BATCHES</text>
-    </svg>
-  )
-}
-
-function Dashboard({ products, sales }) {
-  const rows = analyse(products), live = rows.filter(r => r.level !== 'Expired')
-  const exp = sum(live, r => r.exposure), actual = sum(rows.filter(r => r.level === 'Expired'), r => r.exposure)
-  const recovered = sum(sales.filter(s => s.rec), s => s.rev)
-  const byP = {}
-  live.forEach(r => { byP[r.p.name] = (byP[r.p.name] || 0) + r.exposure })
-  const top = Object.entries(byP).filter(e => e[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 6), mx = top[0] ? top[0][1] : 1
-  const dist = ['High', 'Medium', 'Low', 'Safe'].map(l => [l, live.filter(r => r.level === l).length])
-  return (
-    <>
-      <div className="hero">
-        <div>
-          <div className="eyebrow">Inventory intelligence</div>
-          <h1>{bdt(exp)} at risk. Let’s save it.</h1>
-          <p>StockSave AI checks whether each batch can realistically sell before it expires, then tells you what to do about it.</p>
-        </div>
-        <a className="btn" href="#recommendations">See how to recover it →</a>
-      </div>
-      <div className="note">Prototype: sample data runs in your browser. Django + PostgreSQL backend is in progress.</div>
-      <div className="grid">
-        <Stat k="Inventory value" v={sum(products, p => sum(p.batches, b => b.qty * p.cost))} money n="at purchase cost" />
-        <Stat k="Units in stock" v={sum(products, p => sum(p.batches, b => b.qty))} n={`${products.length} products · ${rows.length} batches`} />
-        <Stat k="Near expiry (≤30d)" v={live.filter(r => r.d <= 30).length} n="batches" />
-        <Stat k="Slow-moving" v={products.filter(p => p.s30 / 30 < 2.5).length} n="products under 2.5 units/day" />
-        <Stat k="High-risk batches" v={live.filter(r => r.level === 'High').length} n="need action now" />
-        <Stat k="Estimated exposure" v={exp} money n="projected, not yet lost" />
-        <Stat k="Actual expired loss" v={actual} money n="already expired" />
-        <Stat k="Recovered value" v={recovered} money n="discounted sales of at-risk stock" />
-      </div>
-      <div className="two">
-        <div className="card">
-          <h2>Estimated exposure by product</h2>
-          {top.length ? top.map(([n, v]) => (
-            <div className="bar" key={n}><span>{n}</span><i style={{ width: Math.max(4, v / mx * 55) + '%' }} /><span>{bdt(v)}</span></div>
-          )) : <p className="n">No exposure.</p>}
-        </div>
-        <div className="card">
-          <h2>Batches by risk level</h2>
-          <Donut data={dist} />
-          {dist.map(([l, c]) => (
-            <div className="bar" key={l}><span><Badge l={l} /></span><i style={{ width: Math.max(4, c * 28), background: COL[l] }} /><span>{c}</span></div>
-          ))}
-        </div>
-      </div>
-    </>
-  )
-}
 
 function EditPanel({ p, onSave, onClose }) {
   const [d, setD] = useState({ img: p.img || '', name: p.name, cat: p.cat, sup: p.sup, cost: p.cost, price: p.price, s30: p.s30 })
@@ -237,7 +174,7 @@ function Recommendations({ products }) {
   const list = recs(analyse(products))
   return (
     <>
-      <h1>AI Recommendations</h1>
+      <h1>Recommendations</h1>
       <p className="sub">Rule-based engine today (no external AI API). Every suggestion shows the numbers behind it.</p>
       {list.length ? list.map((x, i) => (
         <div className="card rec" key={i}>
@@ -304,6 +241,8 @@ export default function App() {
   const [actions, setActions] = useState([])
   const [ledger, setLedger] = useState([])
   const [cfg, setCfg] = useState(CFG0)
+  const [theme, setTheme] = useState(() => { try { return localStorage.getItem('ss-theme') === 'dark' ? 'dark' : 'light' } catch { return 'light' } })
+  useEffect(() => { document.documentElement.dataset.theme = theme; try { localStorage.setItem('ss-theme', theme) } catch { /* ignore */ } }, [theme])
   const store = { products, setProducts, issues, setIssues, actions, setActions, ledger, setLedger, cfg, setCfg }
 
   const addProduct = p => setProducts(ps => {
@@ -336,10 +275,14 @@ export default function App() {
       <nav>
         <div className="logo">StockSave <span>AI</span></div>
         {NAV.map(([id, label]) => <a key={id} href={'#' + id} className={id === page ? 'on' : ''}>{label}</a>)}
+      <div className="theme" role="group" aria-label="Theme">
+          {['light', 'dark'].map(t => <button key={t} className={t === theme ? 'on' : ''} aria-pressed={t === theme} onClick={() => setTheme(t)}>{t === 'light' ? '☀ Light' : '☾ Dark'}</button>)}
+        </div>
       </nav>
       <main key={page}>
         {page === 'dashboard' && <Dashboard products={products} sales={sales} />}
         {page === 'inventory' && <Inventory products={products} onAdd={addProduct} onDelete={delProduct} onUpdate={updateProduct} />}
+        {page === 'predictions' && <Predictions products={products} />}
         {page === 'recommendations' && <Recommendations products={products} />}
         {page === 'simulator' && <Simulator products={products} />}
         {page === 'redistribution' && <Redistribution products={products} />}
