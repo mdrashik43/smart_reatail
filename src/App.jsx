@@ -4,6 +4,7 @@ import { Simulator, Redistribution, Assistant } from './extra'
 import { Predictions } from './predict.jsx'
 import { Dashboard } from './dashboard.jsx'
 import { Settings } from './settings.jsx'
+import { InventoryOverview } from './inventory-head.jsx'
 import { seed, analyse, recs, bdt, daysTo, sum } from './engine'
 
 function toThumb(file) {
@@ -148,6 +149,7 @@ function Inventory({ products, onAdd, onDelete, onUpdate }) {
     <>
       <h1>Inventory</h1>
       <p className="sub">Batch-wise tracking with risk based on expiry, stock and sales velocity.</p>
+      <InventoryOverview products={products} />
       <div className="card" style={{ marginBottom: 14 }}>
         <h2>Add product with first batch</h2>
         <div className="form">
