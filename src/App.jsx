@@ -241,6 +241,13 @@ export default function App() {
   const [actions, setActions] = useState([])
   const [ledger, setLedger] = useState([])
   const [cfg, setCfg] = useState(CFG0)
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    const k = e => e.key === 'Escape' && setOpen(false)
+    document.body.style.overflow = open ? 'hidden' : ''
+    window.addEventListener('keydown', k)
+    return () => { window.removeEventListener('keydown', k); document.body.style.overflow = '' }
+  }, [open])
   const [theme, setTheme] = useState(() => { try { return localStorage.getItem('ss-theme') === 'dark' ? 'dark' : 'light' } catch { return 'light' } })
   useEffect(() => { document.documentElement.dataset.theme = theme; try { localStorage.setItem('ss-theme', theme) } catch { /* ignore */ } }, [theme])
   const store = { products, setProducts, issues, setIssues, actions, setActions, ledger, setLedger, cfg, setCfg }
@@ -272,9 +279,14 @@ export default function App() {
 
   return (
     <div className="app">
-      <nav>
+      <header className="top">
         <div className="logo">StockSave <span>AI</span></div>
-        {NAV.map(([id, label]) => <a key={id} href={'#' + id} className={id === page ? 'on' : ''}>{label}</a>)}
+        <button className={'burger' + (open ? ' x' : '')} aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} onClick={() => setOpen(o => !o)}><span /><span /><span /></button>
+      </header>
+      <div className={'scrim' + (open ? ' on' : '')} onClick={() => setOpen(false)} />
+      <nav className={open ? 'open' : ''}>
+        <div className="logo">StockSave <span>AI</span></div>
+        {NAV.map(([id, label]) => <a key={id} href={'#' + id} onClick={() => setOpen(false)} className={id === page ? 'on' : ''}>{label}</a>)}
       <div className="theme" role="group" aria-label="Theme">
           {['light', 'dark'].map(t => <button key={t} className={t === theme ? 'on' : ''} aria-pressed={t === theme} onClick={() => setTheme(t)}>{t === 'light' ? '☀ Light' : '☾ Dark'}</button>)}
         </div>
