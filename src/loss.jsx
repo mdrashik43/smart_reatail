@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { analyse, bdt, daysTo, addDays, sum } from './engine'
+import { analyse, bdt, daysTo, addDays, recs, sum } from './engine'
+import { Simulator } from './extra'
 
 const Badge = ({ l }) => <span className={'b ' + l}>{l}</span>
 const Mini = ({ k, v, n, cls }) => (
@@ -112,11 +113,18 @@ export function LossCenter({ s }) {
 
 /* ---------- Action Center ---------- */
 export function Actions({ s }) {
-  const { actions, setActions, setLedger } = s
+  const { products, cfg, actions, setActions, setLedger } = s
   const [cl, setCl] = useState(null), [err, setErr] = useState('')
   const upd = (id, p) => setActions(a => a.map(x => x.id === id ? { ...x, ...p } : x))
   const over = a => a.status !== 'Done' && a.due && a.due < addDays(0)
-  const done = actions.filter(a => a.status === 'Done')
+  const suggestions = recs(analyse(products), cfg)
+    .filter(x => !actions.some(a => a.name === x.r.p.name && a.ref === x.r.b.no))
+    .slice(0, 3)
+  const startSuggestion = (x, index) => setActions(a => [...a, {
+    id: uid(), key: `E${x.r.p.id}${x.r.b.no}`, type: x.type, name: x.r.p.name, ref: x.r.b.no,
+    value: x.r.exposure, why: x.why, rec: x.title, assignee: '', due: addDays(index === 2 ? 3 : index),
+    status: 'In progress', note: '', outcome: null,
+  }])
   const confirm = a => {
     const amt = +cl.amount
     if (!(amt > 0) || amt > a.value) return setErr(`Amount must be above 0 and not more than the value at risk (${bdt(a.value)}).`)
@@ -126,42 +134,59 @@ export function Actions({ s }) {
   }
   return (
     <>
-      <h1>Action Center</h1>
-      <p className="sub">Assign each corrective action, set a deadline, and record the real outcome when it is finished.</p>
-      <div className="grid">
-        <Mini k="Open" v={actions.filter(a => a.status === 'Open').length} n="not started" />
-        <Mini k="In progress" v={actions.filter(a => a.status === 'In progress').length} n="being handled" />
-        <Mini k="Overdue" v={actions.filter(over).length} n="past deadline" cls="hi" />
-        <Mini k="Completion rate" v={actions.length ? Math.round(done.length / actions.length * 100) + '%' : '0%'} n={`${done.length} of ${actions.length}`} />
+      <div className="dh">
+        <div><h1>Action Center</h1><p className="sub" style={{ margin: 0 }}>Assign each corrective action, set a deadline, and record the real outcome when it is finished.</p></div>
+        <a className="btn g" href="#simulator">Open what-if simulator</a>
       </div>
-      {!actions.length && <div className="card">No actions yet. Open the Loss Center and press Create action on a risk item.</div>}
-      {actions.map(a => (
-        <div className="card rec" key={a.id}>
-          <div><span className="tag">{a.type}</span>{a.status === 'Done' ? <span className="b Safe">Done</span> : over(a) ? <span className="b High">Overdue</span> : <span className="b Low">{a.status}</span>}</div>
-          <div className="t" style={{ marginTop: 8 }}>{a.name} · {a.ref} · {bdt(a.value)} at risk</div>
-          <p><b>Why:</b> {a.why}</p><p><b>Recommended:</b> {a.rec}</p>
-          {a.status === 'Done' ? <p><b>Outcome:</b> {a.outcome.kind}, {bdt(a.outcome.amount)} recorded in the ledger.</p> : (
-            <div className="form" style={{ marginTop: 10 }}>
-              <div><label>Assigned to</label><input value={a.assignee} onChange={e => upd(a.id, { assignee: e.target.value })} /></div>
-              <div><label>Deadline</label><input type="date" value={a.due} onChange={e => upd(a.id, { due: e.target.value })} /></div>
-              <div><label>Status</label><select value={a.status} onChange={e => upd(a.id, { status: e.target.value })}><option>Open</option><option>In progress</option></select></div>
-              <div><label>Notes</label><input value={a.note} onChange={e => upd(a.id, { note: e.target.value })} /></div>
-              <div><button className="btn" onClick={() => { setErr(''); setCl({ id: a.id, kind: a.type === 'Expired' ? 'Written off' : 'Prevented loss', amount: a.value }) }}>Complete…</button></div>
-            </div>
-          )}
-          {cl && cl.id === a.id && (
-            <div className="note" style={{ marginTop: 12, background: 'var(--card)', color: 'var(--ink)', border: '1px solid var(--line)' }}>
-              <b>Confirm the actual outcome. This writes to the financial ledger.</b>
-              <div className="form" style={{ marginTop: 8 }}>
-                <div><label>Outcome</label><select value={cl.kind} onChange={e => setCl({ ...cl, kind: e.target.value })}><option>Prevented loss</option><option>Written off</option></select></div>
-                <div><label>Actual value (৳)</label><input type="number" min="0" value={cl.amount} onChange={e => setCl({ ...cl, amount: e.target.value })} /></div>
-                <div><button className="btn" onClick={() => confirm(a)}>Confirm</button> <button className="btn g" onClick={() => setCl(null)}>Cancel</button></div>
+      <div className="actions-layout">
+        <div className="action-list">
+          {!actions.length && !suggestions.length && <div className="card">No actions or recommendations right now.</div>}
+          {actions.map(a => (
+            <div className="card action-list-item" key={a.id}>
+              <div className="action-row-main">
+                <span className="priority-index" aria-hidden="true">✓</span>
+                <div className="action-row-copy"><b>{a.rec || a.name}</b><small>{a.name} · {a.ref} · {bdt(a.value)} at risk</small></div>
+                <span className="action-due">{a.due ? `Due ${a.due}` : 'Set due date'}</span>
+                {a.status === 'Done' ? <span className="b Safe">Done</span> : over(a) ? <span className="b High">Overdue</span> : <span className="b Low">{a.status}</span>}
+                {a.status === 'Open' && <button className="btn" onClick={() => upd(a.id, { status: 'In progress' })}>Start</button>}
               </div>
-              <div style={{ color: 'var(--hi)' }}>{err}</div>
+              <details className="action-details">
+                <summary>{a.status === 'Done' ? 'View outcome' : 'View and manage'}</summary>
+                <p><b>Why:</b> {a.why}</p><p><b>Recommended:</b> {a.rec}</p>
+                {a.status === 'Done' ? <p><b>Outcome:</b> {a.outcome.kind}, {bdt(a.outcome.amount)} recorded in the ledger.</p> : (
+                  <div className="form" style={{ marginTop: 10 }}>
+                    <div><label>Assigned to</label><input value={a.assignee} onChange={e => upd(a.id, { assignee: e.target.value })} /></div>
+                    <div><label>Deadline</label><input type="date" value={a.due} onChange={e => upd(a.id, { due: e.target.value })} /></div>
+                    <div><label>Status</label><select value={a.status} onChange={e => upd(a.id, { status: e.target.value })}><option>Open</option><option>In progress</option></select></div>
+                    <div><label>Notes</label><input value={a.note} onChange={e => upd(a.id, { note: e.target.value })} /></div>
+                    <div><button className="btn" onClick={() => { setErr(''); setCl({ id: a.id, kind: a.type === 'Expired' ? 'Written off' : 'Prevented loss', amount: a.value }) }}>Complete…</button></div>
+                  </div>
+                )}
+                {cl && cl.id === a.id && (
+                  <div className="note" style={{ marginTop: 12, background: 'var(--card)', color: 'var(--ink)', border: '1px solid var(--line)' }}>
+                    <b>Confirm the actual outcome. This writes to the financial ledger.</b>
+                    <div className="form" style={{ marginTop: 8 }}>
+                      <div><label>Outcome</label><select value={cl.kind} onChange={e => setCl({ ...cl, kind: e.target.value })}><option>Prevented loss</option><option>Written off</option></select></div>
+                      <div><label>Actual value (৳)</label><input type="number" min="0" value={cl.amount} onChange={e => setCl({ ...cl, amount: e.target.value })} /></div>
+                      <div><button className="btn" onClick={() => confirm(a)}>Confirm</button> <button className="btn g" onClick={() => setCl(null)}>Cancel</button></div>
+                    </div>
+                    <div style={{ color: 'var(--hi)' }}>{err}</div>
+                  </div>
+                )}
+              </details>
             </div>
-          )}
+          ))}
+          {suggestions.map((x, i) => <div className="card action-list-item action-suggestion" key={`${x.r.p.id}-${x.r.b.no}-${x.type}`}>
+            <div className="action-row-main">
+              <span className="priority-index" aria-hidden="true">{i + 1}</span>
+              <div className="action-row-copy"><b>{x.title}</b><small>{x.type} · {bdt(x.r.exposure)} at risk</small></div>
+              <span className="action-due">{i === 0 ? 'Due today' : i === 1 ? 'Due tomorrow' : 'Due in 3 days'}</span>
+              <button className="btn" onClick={() => startSuggestion(x, i)}>Start</button>
+            </div>
+          </div>)}
         </div>
-      ))}
+        <Simulator products={products} compact />
+      </div>
     </>
   )
 }
@@ -225,25 +250,57 @@ export function Claims({ s }) {
 /* ---------- Recovery & Savings Ledger ---------- */
 export function Ledger({ s }) {
   const { ledger, actions } = s
+  const [filter, setFilter] = useState('All')
   const by = k => sum(ledger.filter(l => l.kind === k), l => l.amount)
   const prev = by('Prevented'), cred = by('Supplier credit'), wo = by('Write-off')
   const open = actions.filter(a => a.status !== 'Done'), done = actions.filter(a => a.status === 'Done')
   const rate = prev + wo > 0 ? Math.round((prev + cred) / (prev + wo) * 100) : 0
+  const entries = ledger.filter(l => filter === 'All' ||
+    (filter === 'Prevented loss' && l.kind === 'Prevented') ||
+    (filter === 'Supplier credit' && l.kind === 'Supplier credit') ||
+    (filter === 'Write-offs' && l.kind === 'Write-off'))
+  const exportLedger = () => {
+    const cell = value => {
+      const text = String(value)
+      const safe = /^[=+\-@]/.test(text) ? `'${text}` : text
+      return `"${safe.replace(/"/g, '""')}"`
+    }
+    const content = [
+      ['Date', 'Type', 'Reference', 'Amount'],
+      ...ledger.map(item => [item.date, item.kind, item.ref, item.amount]),
+    ].map(row => row.map(cell).join(',')).join('\r\n')
+    const url = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'stocksave-recovery-ledger.csv'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 0)
+  }
   return (
     <>
-      <h1>Recovery Ledger</h1>
-      <p className="sub">Real outcomes only. Each figure is recorded when an action is confirmed, so estimates and results never mix.</p>
-      <div className="grid">
-        <Mini k="Unresolved risk" v={bdt(sum(open, a => a.value))} n={`${open.length} open actions`} cls="md" />
+      <div className="dh">
+        <div><h1>Recovery Ledger</h1><p className="sub" style={{ margin: 0 }}>Real outcomes only. Each figure is recorded when an action is confirmed, so estimates and results never mix.</p></div>
+        <button className="btn g" onClick={exportLedger}>Export CSV</button>
+      </div>
+      <div className="grid ledger-kpis">
         <Mini k="Prevented losses" v={bdt(prev)} n="sold, moved or reused" cls="ok" />
         <Mini k="Supplier credit received" v={bdt(cred)} n="approved and received" cls="ok" />
         <Mini k="Actual write-offs" v={bdt(wo)} n="value lost" cls="hi" />
-        <Mini k="Recovery rate" v={rate + '%'} n="(prevented + credit) ÷ (prevented + write-offs)" />
-        <Mini k="Action completion" v={actions.length ? Math.round(done.length / actions.length * 100) + '%' : '0%'} n={`${done.length} of ${actions.length}`} />
       </div>
+      <div className="ledger-secondary-stats"><span>Recovery rate <b>{rate}%</b></span><span>Unresolved risk <b>{bdt(sum(open, a => a.value))}</b></span><span>Action completion <b>{actions.length ? Math.round(done.length / actions.length * 100) : 0}%</b></span></div>
       <div className="card"><h2>Ledger entries</h2><div className="wrap"><table>
-        <thead><tr><th>Date</th><th>Type</th><th>Reference</th><th>Amount</th></tr></thead>
-        <tbody>{ledger.length ? ledger.map(l => <tr key={l.id}><td>{l.date}</td><td><span className={'b ' + (l.kind === 'Write-off' ? 'High' : 'Safe')}>{l.kind}</span></td><td>{l.ref}</td><td>{bdt(l.amount)}</td></tr>) : <tr><td colSpan="4" className="n">No outcomes recorded yet. Complete an action to add the first entry.</td></tr>}</tbody></table></div></div>
+        <thead>
+          <tr><th colSpan="5"><div className="ledger-tabs" role="tablist" aria-label="Filter ledger entries">
+            {['All', 'Prevented loss', 'Supplier credit', 'Write-offs'].map(item => <button key={item} role="tab" aria-selected={filter === item} className={filter === item ? 'on' : ''} onClick={() => setFilter(item)}>{item}</button>)}
+          </div></th></tr>
+          <tr><th>Date</th><th>Type / Reference</th><th>Amount</th><th>Status</th><th>Action</th></tr>
+        </thead>
+        <tbody>{entries.length ? entries.map(l => <tr key={l.id}>
+          <td>{l.date}</td><td><span className={'b ' + (l.kind === 'Write-off' ? 'High' : 'Safe')}>{l.kind}</span><div className="n">{l.ref}</div></td>
+          <td>{bdt(l.amount)}</td><td><span className="b Safe">{l.kind === 'Supplier credit' ? 'Received' : 'Recorded'}</span></td><td><a className="btn g" href="#actions">View</a></td>
+        </tr>) : <tr><td colSpan="5" className="n">{ledger.length ? 'No entries match this filter.' : 'No outcomes recorded yet. Complete an action to add the first entry.'}</td></tr>}</tbody></table></div></div>
     </>
   )
 }
