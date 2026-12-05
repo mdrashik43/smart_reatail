@@ -259,3 +259,45 @@ h1{font-size:26px}
 @media(max-width:820px){.app>nav{position:fixed}.app>.top{position:sticky}}
 body,:root[data-theme="dark"] body{background-image:radial-gradient(900px 520px at 6% -6%,rgba(255,255,255,.7),transparent 62%),radial-gradient(760px 480px at 100% 4%,rgba(16,185,129,.12),transparent 60%)}
 :root[data-theme="dark"] body{background-image:radial-gradient(760px 480px at 100% 4%,rgba(45,212,191,.12),transparent 60%)}
+
+/* layering fix: drawer above page on mobile */
+.app>main{position:relative;z-index:1}
+.app>nav{z-index:2}
+@media(max-width:820px){.app>nav{position:fixed;z-index:50}.app>.top{position:sticky;z-index:30}.scrim{z-index:40}}
+
+/* collapsible groups */
+.nh{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}.nh .logo{padding-bottom:18px}
+.gh{width:100%;background:none;border:0;cursor:pointer;text-align:left;font:inherit;font-size:11.5px;font-weight:600;justify-content:space-between;border-radius:8px;padding:5px 12px}
+.gh:hover{color:var(--ink)}.gh:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+.gh svg{flex:none;transition:transform .25s}.gh[aria-expanded="false"] svg{transform:rotate(-90deg)}
+.gi{display:grid;grid-template-rows:1fr;transition:grid-template-rows .28s cubic-bezier(.2,.7,.2,1)}
+.gi>div{overflow:hidden;min-height:0}
+.gi.c{grid-template-rows:0fr}.gi.c>div{visibility:hidden;transition:visibility 0s .28s}
+.mini-t{display:none;flex:none;width:30px;height:30px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--mute);cursor:pointer;align-items:center;justify-content:center}
+.mini-t:hover{color:var(--brand);border-color:var(--brand)}.mini-t:focus-visible{outline:2px solid var(--brand)}
+.mini-t svg{transition:transform .25s}.mini .mini-t svg{transform:rotate(180deg)}
+@media(min-width:821px){
+  .mini-t{display:flex}
+  nav{transition:width .25s cubic-bezier(.2,.7,.2,1)}
+  .mini>nav{width:78px;padding:20px 10px;overflow-x:hidden}
+  .mini .nh{flex-direction:column;align-items:center;gap:8px}.mini .nh .logo{font-size:0;gap:0;padding-bottom:6px}
+  .mini nav a span,.mini .gh span,.mini .gh svg,.mini .promo,.mini .theme{display:none}
+  .mini .gh{height:1px;padding:0;margin:8px 10px;background:var(--line);pointer-events:none}
+  .mini nav a{justify-content:center;padding:10px}.mini nav a:hover{padding-left:10px}
+  .mini .gi.c{grid-template-rows:1fr}.mini .gi.c>div{visibility:visible}
+}
+
+/* mobile polish */
+@media(max-width:820px){
+  main{padding:14px 14px 28px}
+  h1{font-size:22px}
+  .dh .btn{width:100%;text-align:center}
+  .topbar{margin-bottom:14px;gap:10px}.search{max-width:none}
+  .kpis{grid-template-columns:1fr 1fr;gap:10px}.kpi{padding:14px}.kpi .v{font-size:20px}.kpi .n{font-size:11.5px}
+  .phero{padding:18px;gap:14px}.phero .big{font-size:30px}
+  .bar span:first-child{width:90px}
+  .card{padding:14px}
+  nav{width:280px}
+}
+.grp.core .gh::before{display:none}.grp.core .gh{color:var(--brand)}
+.mini nav a.on::after{display:none}

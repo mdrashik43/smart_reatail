@@ -259,6 +259,11 @@ function Sales({ products, sales, onSale }) {
 
 export default function App() {
   const page = useHash()
+  const actG = GROUPS.find(g => g[1].some(i => i[0] === page))[0]
+  const [openG, setOpenG] = useState(() => [actG])
+  const [mini, setMini] = useState(false)
+  useEffect(() => { setOpenG(o => (o.includes(actG) ? o : [...o, actG])) }, [actG])
+  const toggleG = g => setOpenG(o => (o.includes(g) ? o.filter(x => x !== g) : [...o, g]))
   const [products, setProducts] = useState(seed)
   const [sales, setSales] = useState([])
   const [issues, setIssues] = useState([])
@@ -303,7 +308,7 @@ export default function App() {
   }
 
   return (
-    <div className="app">
+    <div className={'app' + (mini ? ' mini' : '')}>
       <Background />
       <header className="top">
         <Logo />
@@ -311,13 +316,13 @@ export default function App() {
       </header>
       <div className={'scrim' + (open ? ' on' : '')} onClick={() => setOpen(false)} />
       <nav className={open ? 'open' : ''}>
-        <Logo />
-        {GROUPS.map(([g, items]) => (
+        <div className="nh"><Logo /><button className="mini-t" aria-label={mini ? 'Expand sidebar' : 'Collapse sidebar'} title={mini ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => setMini(m => !m)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M11 17l-5-5 5-5 M18 17l-5-5 5-5" /></svg></button></div>
+        {GROUPS.map(([g, items]) => { const o = openG.includes(g); return (
           <div className={'grp' + (g === 'Intelligence' ? ' core' : '')} key={g}>
-            <div className="gh">{g}</div>
-            {items.map(([id, label]) => <a key={id} href={'#' + id} onClick={() => setOpen(false)} className={id === page ? 'on' : ''}><Ico id={id} /><span>{label}</span></a>)}
+            <button className="gh" aria-expanded={o} onClick={() => toggleG(g)}><span>{g}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>
+            <div className={'gi' + (o ? '' : ' c')}><div>{items.map(([id, label]) => <a key={id} href={'#' + id} title={label} onClick={() => setOpen(false)} className={id === page ? 'on' : ''}><Ico id={id} /><span>{label}</span></a>)}</div></div>
           </div>
-        ))}
+        ) })}
       <div className="promo"><svg width="64" height="30" viewBox="0 0 64 30" fill="none" aria-hidden="true"><path d="M2 26l14-10 10 6 16-14 8 4 12-10" stroke="#34d399" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg><b>Save More.<br />Waste Less.</b></div>
       <div className="theme" role="group" aria-label="Theme">
           {['light', 'dark'].map(t => <button key={t} className={t === theme ? 'on' : ''} aria-label={t + ' theme'} aria-pressed={t === theme} onClick={() => setTheme(t)}>{t === 'light' ? '☀' : '☾'}</button>)}
