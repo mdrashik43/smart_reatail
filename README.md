@@ -1,0 +1,27 @@
+# StockSave AI (frontend prototype)
+
+AI-powered inventory intelligence for FMCG distributors and retailers in Bangladesh. It finds stock that will expire before it can sell, estimates the loss in BDT, and recommends how to recover value.
+
+Supports UN SDG 12.3 (reducing food loss along supply chains).
+
+## Status
+Round 1 prototype. Runs entirely in the browser on sample data. The Django REST + PostgreSQL backend is planned and not yet built.
+
+## Features
+- Dashboard with exposure, expired loss and recovered value kept as separate numbers
+- Batch-wise inventory with risk levels (sales velocity x days to expiry, FEFO allocation)
+- Rule-based recommendations (discount, bundle, supplier return, prioritise), each with a reason
+- Sales that deduct from the earliest-expiring batch first
+
+## Run
+```
+npm install
+npm run dev
+```
+Build: `npm run build`. Deploy: import the repo in Vercel (framework preset: Vite).
+
+## AI disclosure
+Claude (Anthropic) was used to help plan the architecture and generate code. The recommendation engine is rule-based and makes no external AI API calls. An LLM service layer is planned for a later version.
+
+## License
+MIT
