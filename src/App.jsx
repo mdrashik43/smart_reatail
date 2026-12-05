@@ -47,6 +47,9 @@ const ICONS = {
   settings: 'M12 9a3 3 0 100 6 3 3 0 000-6z M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M19 5l-2 2 M7 17l-2 2',
 }
 const Ico = ({ id }) => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[id]} /></svg>
+const Logo = () => (
+  <span className="logo"><svg width="30" height="30" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="3" y="18" width="6" height="11" rx="1.5" fill="#34d399" /><rect x="12" y="12" width="6" height="17" rx="1.5" fill="#34d399" /><rect x="21" y="7" width="6" height="22" rx="1.5" fill="#34d399" /><path d="M3 12l8-6 6 3 11-7" stroke="#6ee7b7" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>StockSave <span>AI</span></span>
+)
 const COL = { High: 'var(--hi)', Medium: 'var(--md)', Low: 'var(--lo)', Safe: 'var(--ok)' }
 
 function useHash() {
@@ -147,10 +150,10 @@ function Inventory({ products, onAdd, onDelete, onUpdate }) {
   )
   return (
     <>
-      <h1>Inventory</h1>
-      <p className="sub">Batch-wise tracking with risk based on expiry, stock and sales velocity.</p>
+      <div className="dh"><div><h1>Inventory</h1><p className="sub" style={{ margin: 0 }}>{products.length} products · {bdt(sum(products, p => sum(p.batches, b => b.qty * p.cost)))} stock value at cost. Risk is based on expiry, stock and sales velocity.</p></div>
+        <div className="actions" style={{ margin: 0 }}><a className="btn g" href="#import">Import CSV</a><button className="btn" onClick={() => document.getElementById('add-product')?.scrollIntoView({ behavior: 'smooth' })}>+ Add product</button></div></div>
       <InventoryOverview products={products} />
-      <div className="card" style={{ marginBottom: 14 }}>
+      <div className="card" id="add-product" style={{ marginBottom: 14 }}>
         <h2>Add product with first batch</h2>
         <div className="form">
           {field('Name', 'name', 'text', 'Orange Juice 1L')}{field('Category', 'cat', 'text', 'Beverages')}
@@ -270,6 +273,7 @@ export default function App() {
   }, [open])
   const [theme, setTheme] = useState(() => { try { return localStorage.getItem('ss-theme') === 'dark' ? 'dark' : 'light' } catch { return 'light' } })
   useEffect(() => { document.documentElement.dataset.theme = theme; try { localStorage.setItem('ss-theme', theme) } catch { /* ignore */ } }, [theme])
+  const alertOn = analyse(products).some(r => r.level === 'High' || r.level === 'Expired')
   const store = { products, setProducts, issues, setIssues, actions, setActions, ledger, setLedger, cfg, setCfg }
 
   const addProduct = p => setProducts(ps => {
@@ -300,27 +304,29 @@ export default function App() {
   return (
     <div className="app">
       <header className="top">
-        <div className="logo"><i className="mark" />StockSave <span>AI</span></div>
+        <Logo />
         <button className={'burger' + (open ? ' x' : '')} aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} onClick={() => setOpen(o => !o)}><span /><span /><span /></button>
       </header>
       <div className={'scrim' + (open ? ' on' : '')} onClick={() => setOpen(false)} />
       <nav className={open ? 'open' : ''}>
-        <div className="logo"><i className="mark" />StockSave <span>AI</span></div>
+        <Logo />
         {GROUPS.map(([g, items]) => (
           <div className={'grp' + (g === 'Intelligence' ? ' core' : '')} key={g}>
             <div className="gh">{g}</div>
             {items.map(([id, label]) => <a key={id} href={'#' + id} onClick={() => setOpen(false)} className={id === page ? 'on' : ''}><Ico id={id} /><span>{label}</span></a>)}
           </div>
         ))}
+      <div className="promo"><svg width="64" height="30" viewBox="0 0 64 30" fill="none" aria-hidden="true"><path d="M2 26l14-10 10 6 16-14 8 4 12-10" stroke="#34d399" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg><b>Save More.<br />Waste Less.</b></div>
       <div className="theme" role="group" aria-label="Theme">
           {['light', 'dark'].map(t => <button key={t} className={t === theme ? 'on' : ''} aria-label={t + ' theme'} aria-pressed={t === theme} onClick={() => setTheme(t)}>{t === 'light' ? '☀' : '☾'}</button>)}
         </div>
       </nav>
       <main key={page}>
-        <div className="topbar"><div className="crumb">{GROUPS.find(g => g[1].some(i => i[0] === page))[0]} <span>/</span> <b>{NAV.find(n => n[0] === page)[1]}</b></div>
+        <div className="topbar">
         <label className="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
-          <input list="pg" aria-label="Search pages" placeholder="Search pages" onChange={e => { const m = NAV.find(n => n[1].toLowerCase() === e.target.value.toLowerCase()); if (m) { location.hash = m[0]; e.target.value = '' } }} />
-          <datalist id="pg">{NAV.map(n => <option key={n[0]} value={n[1]} />)}</datalist></label></div>
+          <input list="pg" aria-label="Search pages" placeholder="Search pages…" onChange={e => { const m = NAV.find(n => n[1].toLowerCase() === e.target.value.toLowerCase()); if (m) { location.hash = m[0]; e.target.value = '' } }} />
+          <datalist id="pg">{NAV.map(n => <option key={n[0]} value={n[1]} />)}</datalist></label>
+        <div className="tb-r"><a className="bell" href="#loss" aria-label={alertOn ? 'Open Loss Center: batches need attention' : 'Open Loss Center'}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 1112 0c0 6 2 7 2 7H4s2-1 2-7 M10 20a2 2 0 004 0" /></svg>{alertOn && <i />}</a><span className="avatar" role="img" aria-label="Signed in as DR">DR</span></div></div>
         {page === 'dashboard' && <Dashboard products={products} sales={sales} />}
         {page === 'inventory' && <Inventory products={products} onAdd={addProduct} onDelete={delProduct} onUpdate={updateProduct} />}
         {page === 'predictions' && <Predictions products={products} />}

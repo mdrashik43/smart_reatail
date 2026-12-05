@@ -4,7 +4,6 @@ import { model, expiryRisk } from './predict'
 
 const pct = x => Math.round(x * 100) + '%'
 const lvl = p => (p >= .7 ? 'High' : p >= .4 ? 'Medium' : 'Low')
-const Mini = ({ k, v, n }) => <div className="card"><div className="k">{k}</div><div className="v">{v}</div><div className="n">{n}</div></div>
 const rng = (mu, sd, h) => `${Math.round(mu)} (${Math.max(0, Math.round(mu - 1.28 * sd * Math.sqrt(h)))}–${Math.round(mu + 1.28 * sd * Math.sqrt(h))})`
 
 export function Predictions({ products }) {
@@ -18,10 +17,10 @@ export function Predictions({ products }) {
       <h1>Prediction Center</h1>
       <p className="sub">Forecasts and expiry-loss predictions with the reasoning and measured accuracy behind each one.</p>
       <div className="note">Sample data: daily sales history is generated from each product's 30-day total until real daily sales are imported. Accuracy below is measured on that sample.</div>
-      <div className="grid">
-        <Mini k="Predicted expiry loss" v={bdt(loss)} n="expected unsold units at cost" />
-        <Mini k="Batches likely to leave stock unsold" v={risk.filter(r => r.prob >= .5).length} n="chance of unsold units 50% or more" />
-        <Mini k="Forecast beat the simple baseline" v={`${beat} of ${ms.length}`} n="products, on a 14-day holdout" />
+      <div className="phero">
+        <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z M12 10v5 M12 18h.01" /></svg>
+        <div className="pl"><div className="n">Projected inventory loss</div><div className="big">{bdt(loss)}</div><div className="n">expected unsold units at cost</div></div>
+        <div className="ps"><div><b>{risk.filter(r => r.prob >= .5).length}</b><span>Batches likely unsold</span></div><div><b>{ms.filter(x => x.m.demand(7).mu > sum(x.p.batches, b => b.qty)).length}</b><span>Stock-out risks</span></div><div><b>{beat} of {ms.length}</b><span>Beat the baseline</span></div></div>
       </div>
 
       <div className="card" style={{ marginBottom: 18 }}>
