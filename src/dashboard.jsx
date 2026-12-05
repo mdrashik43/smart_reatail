@@ -1,39 +1,90 @@
+import { useState, useRef, useEffect } from 'react'
 import { analyse, recs, bdt, sum, forecast, addDays } from './engine'
 import { Num } from './ui'
 
 const COLORS = { High: 'var(--hi)', Medium: 'var(--md)', Low: 'var(--lo)', Safe: 'var(--ok)' }
 
+const dayDate = i => new Date(addDays(i) + 'T12:00:00')
+const fmtD = i => dayDate(i).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+const fmtW = i => dayDate(i).toLocaleDateString('en-GB', { weekday: 'long' })
+const curve = (pts, m = 'M') => pts.length ? m + pts[0][0].toFixed(1) + ',' + pts[0][1].toFixed(1) + pts.slice(1).map((p, k) => {
+  const a = pts[k - 1] || pts[k], b = pts[k], c = p, e = pts[k + 2] || p, t = 0.16
+  return `C${(b[0] + (c[0] - a[0]) * t).toFixed(1)},${(b[1] + (c[1] - a[1]) * t).toFixed(1)} ${(c[0] - (e[0] - b[0]) * t).toFixed(1)},${(c[1] - (e[1] - b[1]) * t).toFixed(1)} ${c[0].toFixed(1)},${c[1].toFixed(1)}`
+}).join('') : ''
+
 function Forecast({ products }) {
   const f = forecast(products)
-  const W = 640, H = 250, L = 36, R = 8, T = 10, B = 26
-  const mx = Math.ceil(Math.max(...f.hist, ...f.fc.map(c => c.hi)) * 1.1 / 10) * 10 || 10
-  const nh = f.hist.length, n = nh + f.fc.length - 1
-  const x = i => L + i / n * (W - L - R), y = v => T + (1 - v / mx) * (H - T - B)
-  const pt = (i, v) => x(i).toFixed(1) + ' ' + y(v).toFixed(1)
-  const hl = f.hist.map((v, i) => (i ? 'L' : 'M') + pt(i, v)).join('')
-  const area = hl + `L${pt(nh - 1, 0)}L${pt(0, 0)}Z`
-  const fl = [[nh - 1, f.hist[nh - 1]], ...f.fc.map((c, i) => [nh + i, c.v])].map(([i, v], k) => (k ? 'L' : 'M') + pt(i, v)).join('')
-  const band = f.fc.map((c, i) => (i ? 'L' : 'M') + pt(nh + i, c.hi)).join('') + [...f.fc].reverse().map((c, i) => 'L' + pt(n - i, c.lo)).join('') + 'Z'
+  const [win, setWin] = useState(30), [show, setShow] = useState({ s: true, f: true, r: true }), [hv, setHv] = useState(null)
+  const box = useRef(null), [W, setW] = useState(640)
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    const fit = () => setW(Math.max(280, Math.round(el.clientWidth)))
+    fit()
+    const ro = new ResizeObserver(fit)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  const H = Math.round(Math.min(230, Math.max(170, W * 0.32))), L = 36, R = 12, T = 12, B = 26
+  const hs = f.hist.slice(f.hist.length - win), fs = f.fc.slice(0, win), nh = hs.length, N = nh + fs.length
+  const all = [...hs, ...fs.map(c => c.lo), ...fs.map(c => c.hi)]
+  const yMin = Math.max(0, Math.floor(Math.min(...all) * 0.85 / 5) * 5), yMax = Math.max(yMin + 10, Math.ceil(Math.max(...all) * 1.08 / 5) * 5)
+  const x = i => L + i / (N - 1) * (W - L - R), y = v => T + (1 - (v - yMin) / (yMax - yMin)) * (H - T - B)
+  const hp = hs.map((v, i) => [x(i), y(v)]), fp = [hp[nh - 1], ...fs.map((c, i) => [x(nh + i), y(c.v)])]
+  const up = fs.map((c, i) => [x(nh + i), y(c.hi)]), lowRev = fs.map((c, i) => [x(nh + i), y(c.lo)]).reverse()
+  const area = curve(hp) + `L${hp[nh - 1][0].toFixed(1)},${H - B}L${hp[0][0].toFixed(1)},${H - B}Z`
+  const band = curve(up) + curve(lowRev, 'L') + 'Z'
+  const ticks = [0, 1, 2, 3, 4].map(k => Math.round(yMin + k * (yMax - yMin) / 4))
+  const xt = [0, 1, 2, 3, 4].map(k => Math.round(k * (N - 1) / 4)).filter(i => Math.abs(i - (nh - 1)) > 2)
+  const sumF = sum(fs, c => c.v), sumH = sum(hs, v => v), ch = sumH ? (sumF / sumH - 1) * 100 : 0
+  const peak = fs.reduce((b, c, i) => (c.v > fs[b].v ? i : b), 0)
+  const at = hv == null ? null : hv < nh ? { hist: true, v: hs[hv], off: hv - (nh - 1) } : { hist: false, c: fs[hv - nh], off: hv - nh + 1 }
+  const pick = e => { const r = e.currentTarget.getBoundingClientRect(); setHv(Math.max(0, Math.min(N - 1, Math.round(((e.clientX - r.left) / r.width * W - L) / (W - L - R) * (N - 1))))) }
+  const key = e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); setHv(h => Math.max(0, Math.min(N - 1, (h == null ? nh - 1 : h) + (e.key === 'ArrowRight' ? 1 : -1)))) }
+    else if (e.key === 'Escape') setHv(null)
+  }
+  const tog = k => setShow(s => ({ ...s, [k]: !s[k] }))
+  const tipX = hv == null ? 0 : x(hv), flip = tipX > W * 0.6
   return (
     <>
-      <svg className="fc" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Demand forecast">
-        <defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style={{ stopColor: 'var(--brand)', stopOpacity: 0.35 }} /><stop offset="1" style={{ stopColor: 'var(--brand)', stopOpacity: 0 }} /></linearGradient></defs>
-        {[0, .25, .5, .75, 1].map(t => { const v = Math.round(mx * t); return <g key={t}><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} style={{ stroke: 'var(--line)' }} /><text x={L - 6} y={y(v) + 4} textAnchor="end" fontSize="10" style={{ fill: 'var(--mute)' }}>{v}</text></g> })}
-        <path d={area} fill="url(#hg)" />
-        <path d={band} style={{ fill: 'var(--lo)', opacity: 0.28 }} />
-        <path d={hl} className="draw" pathLength="1" style={{ fill: 'none', stroke: 'var(--brand)', strokeWidth: 2.2 }} />
-        <path d={fl} className="draw" pathLength="1" style={{ fill: 'none', stroke: 'var(--lo)', strokeWidth: 2.2, animationDelay: '.7s' }} />
-        <line x1={x(nh - 1)} x2={x(nh - 1)} y1={T} y2={H - B} strokeDasharray="3 4" style={{ stroke: 'var(--mute)' }} />
-        <text x={L} y={H - 6} fontSize="10" style={{ fill: 'var(--mute)' }}>30 days ago</text>
-        <text x={x(nh - 1)} y={H - 6} fontSize="10" textAnchor="middle" style={{ fill: 'var(--mute)' }}>Today</text>
-        <text x={W - R} y={H - 6} fontSize="10" textAnchor="end" style={{ fill: 'var(--mute)' }}>+30 days</text>
-      </svg>
-      <div className="legend">
-        <span><i className="sw" style={{ background: 'var(--brand)' }} />Sales (sample history)</span>
-        <span><i className="sw" style={{ background: 'var(--lo)' }} />Forecast</span>
-        <span><i className="sw" style={{ background: 'var(--lo)', opacity: 0.35 }} />Range (±6%)</span>
+      <div className="fct">
+        <div className="wsel" role="group" aria-label="Chart window">{[7, 15, 30].map(n => <button key={n} aria-pressed={win === n} onClick={() => { setWin(n); setHv(null) }}>{n} days</button>)}</div>
+        <div className="fcs">
+          <span>Next {win} days <b>{Math.round(sumF).toLocaleString('en-IN')}</b> units ({Math.round(sum(fs, c => c.lo)).toLocaleString('en-IN')} to {Math.round(sum(fs, c => c.hi)).toLocaleString('en-IN')})</span>
+          <span className={ch >= 0 ? 'up' : 'dn'}>{ch >= 0 ? '▲' : '▼'} {Math.abs(ch).toFixed(1)}% vs last {win} days</span>
+          <span>Busiest <b>{fmtW(peak + 1)}</b></span>
+        </div>
       </div>
-      <p className="n">Weekly-pattern projection of sample sales, not a trained model.</p>
+      <div className="fcw" ref={box}>
+        <svg viewBox={`0 0 ${W} ${H}`} height={H} tabIndex={0} role="img" aria-label={`Demand forecast, ${win} days of sales history and ${win} days ahead. Use left and right arrow keys to read values.`}
+          onPointerMove={pick} onPointerDown={pick} onPointerLeave={e => { if (e.pointerType === 'mouse') setHv(null) }} onKeyDown={key} onBlur={() => setHv(null)}>
+          <defs><linearGradient id="hg2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style={{ stopColor: 'var(--brand)', stopOpacity: 0.32 }} /><stop offset="1" style={{ stopColor: 'var(--brand)', stopOpacity: 0 }} /></linearGradient></defs>
+          {ticks.map(v => <g key={v}><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} strokeDasharray="2 5" style={{ stroke: 'var(--line)' }} /><text x={L - 8} y={y(v) + 4} textAnchor="end" fontSize="11" style={{ fill: 'var(--mute)' }}>{v}</text></g>)}
+          {xt.map(i => <text key={i} x={x(i)} y={H - 7} fontSize="11" textAnchor={i === 0 ? 'start' : i === N - 1 ? 'end' : 'middle'} style={{ fill: 'var(--mute)' }}>{fmtD(i < nh ? i - (nh - 1) : i - nh + 1)}</text>)}
+          <line x1={x(nh - 1)} x2={x(nh - 1)} y1={T} y2={H - B} strokeDasharray="3 4" style={{ stroke: 'var(--mute)', opacity: 0.7 }} />
+          <text x={x(nh - 1)} y={H - 7} fontSize="11" fontWeight="700" textAnchor="middle" style={{ fill: 'var(--ink)' }}>Today</text>
+          {show.s && <g key={'h' + win}><path d={area} fill="url(#hg2)" className="fin" /><path d={curve(hp)} className="dr" pathLength="1" style={{ fill: 'none', stroke: 'var(--brand)', strokeWidth: 2.4, strokeLinecap: 'round', strokeLinejoin: 'round' }} /></g>}
+          {show.r && <path key={'b' + win} d={band} className="fin" style={{ fill: 'var(--lo)', opacity: 0.2, animationDelay: '.5s' }} />}
+          {show.f && <path key={'f' + win} d={curve(fp)} className="fin" strokeDasharray="5 4" style={{ fill: 'none', stroke: 'var(--lo)', strokeWidth: 2.4, strokeLinecap: 'round', animationDelay: '.6s' }} />}
+          {at && <g pointerEvents="none">
+            <line x1={x(hv)} x2={x(hv)} y1={T} y2={H - B} style={{ stroke: at.hist ? 'var(--brand)' : 'var(--lo)', opacity: 0.55 }} />
+            <circle cx={x(hv)} cy={y(at.hist ? at.v : at.c.v)} r="9" style={{ fill: at.hist ? 'var(--brand)' : 'var(--lo)', opacity: 0.2 }} />
+            <circle cx={x(hv)} cy={y(at.hist ? at.v : at.c.v)} r="4.5" strokeWidth="2.5" style={{ fill: at.hist ? 'var(--brand)' : 'var(--lo)', stroke: 'var(--card)' }} />
+          </g>}
+        </svg>
+        {at && <div className="ftip" style={{ left: (tipX / W * 100) + '%', transform: flip ? 'translateX(calc(-100% - 12px))' : 'translateX(12px)' }}>
+          <b>{fmtW(at.off).slice(0, 3)}, {fmtD(at.off)}</b> <span className="n">{at.off === 0 ? 'Today' : at.off < 0 ? `${-at.off} days ago` : `In ${at.off} days`}</span>
+          <div><i className="sw" style={{ background: at.hist ? 'var(--brand)' : 'var(--lo)' }} />{at.hist ? 'Sales' : 'Forecast'} <b>{Math.round(at.hist ? at.v : at.c.v)}</b> units</div>
+          {!at.hist && <div className="n">Likely range {Math.round(at.c.lo)} to {Math.round(at.c.hi)}</div>}
+        </div>}
+      </div>
+      <div className="legend">
+        <button aria-pressed={show.s} onClick={() => tog('s')}><i className="sw" style={{ background: 'var(--brand)' }} />Sales (sample history)</button>
+        <button aria-pressed={show.f} onClick={() => tog('f')}><i className="sw" style={{ background: 'var(--lo)' }} />Forecast</button>
+        <button aria-pressed={show.r} onClick={() => tog('r')}><i className="sw" style={{ background: 'var(--lo)', opacity: 0.35 }} />Range (±6%)</button>
+      </div>
+      <p className="n">Hover, touch or use the arrow keys to read a day. Weekly-pattern projection of sample sales, not a trained model.</p>
     </>
   )
 }
@@ -92,7 +143,7 @@ export function Dashboard({ products, sales, actions, cfg }) {
       </div>
       <div className="dg a">
         <div className="card">
-          <div className="hd"><h2>Demand forecast</h2><span className="n">Next 30 days: <b>{f.total.toLocaleString('en-IN')}</b> units ({f.lo.toLocaleString('en-IN')} to {f.hi.toLocaleString('en-IN')})</span></div>
+          <div className="hd"><h2>Demand forecast</h2></div>
           <Forecast products={products} />
         </div>
         <div className="card">
