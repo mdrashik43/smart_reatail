@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react'
+import { Simulator, Redistribution, Assistant } from './extra'
 import { seed, analyse, recs, bdt, daysTo, sum } from './engine'
 
-const NAV = [['dashboard', '◈  Dashboard'], ['inventory', '▤  Inventory'], ['recommendations', '✦  AI Recommendations'], ['sales', '◔  Sales']]
+const NAV = [['dashboard', '◈  Dashboard'], ['inventory', '▤  Inventory'], ['recommendations', '✦  AI Recommendations'], ['simulator', '⇄  What-If Simulator'], ['redistribution', '⇆  Stock Redistribution'], ['assistant', '✧  AI Assistant'], ['sales', '◔  Sales']]
 const COL = { High: 'var(--hi)', Medium: 'var(--md)', Low: 'var(--lo)', Safe: 'var(--ok)' }
 
 function useHash() {
@@ -260,6 +261,9 @@ export default function App() {
         {page === 'dashboard' && <Dashboard products={products} sales={sales} />}
         {page === 'inventory' && <Inventory products={products} onAdd={addProduct} onDelete={delProduct} />}
         {page === 'recommendations' && <Recommendations products={products} />}
+        {page === 'simulator' && <Simulator products={products} />}
+        {page === 'redistribution' && <Redistribution products={products} />}
+        {page === 'assistant' && <Assistant products={products} />}
         {page === 'sales' && <Sales products={products} sales={sales} onSale={recordSale} />}
       </main>
     </div>

@@ -11,6 +11,9 @@ Round 1 prototype. Runs entirely in the browser on sample data. The Django REST 
 - Dashboard with exposure, expired loss and recovered value kept as separate numbers
 - Batch-wise inventory with risk levels (sales velocity x days to expiry, FEFO allocation)
 - Rule-based recommendations (discount, bundle, supplier return, prioritise), each with a reason
+- What-If Simulator: compare discount levels and see the projected financial outcome
+- Stock Redistribution: transfer plans from the warehouse to outlets with spare demand (sample outlet data)
+- AI Assistant: English and Bangla questions answered from live inventory data (keyword-based, no LLM yet)
 - Sales that deduct from the earliest-expiring batch first
 
 ## Run
@@ -21,7 +24,7 @@ npm run dev
 Build: `npm run build`. Deploy: import the repo in Vercel (framework preset: Vite).
 
 ## AI disclosure
-Claude (Anthropic) was used to help plan the architecture and generate code. The recommendation engine is rule-based and makes no external AI API calls. An LLM service layer is planned for a later version.
+Claude (Anthropic) was used to help plan the architecture and generate code. The recommendation engine, simulator, redistribution planner and chat assistant are rule-based and make no external AI API calls. An LLM service layer is planned for a later version.
 
 ## License
 MIT
