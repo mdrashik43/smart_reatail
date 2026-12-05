@@ -8,8 +8,6 @@ const HUB = [23.764, 90.399]
 const SITES = { 'Mirpur Store': [23.8069, 90.3687], 'Gulshan Store': [23.7925, 90.4078], 'Uttara Store': [23.8759, 90.3795] }
 const BEND = [0.2, -0.2, 0.2]
 const ALL = L.latLngBounds([HUB, ...Object.values(SITES)])
-const tile = t => (t === 'light' ? 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png' : 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png')
-const theme = () => (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark')
 const km = (a, b) => { const r = Math.PI / 180, dl = (b[0] - a[0]) * r, dn = (b[1] - a[1]) * r, h = Math.sin(dl / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dn / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)) }
 const arc = (a, b, k) => {
   const c = [(a[0] + b[0]) / 2 - (b[1] - a[1]) * k, (a[1] + b[1]) / 2 + (b[0] - a[0]) * k]
@@ -24,12 +22,8 @@ export function TransferMap({ moves, sel, onSelect, cost }) {
 
   useEffect(() => {
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
-    const map = L.map(el.current, { zoomControl: false, scrollWheelZoom: false, dragging: !L.Browser.mobile, minZoom: 9, maxZoom: 17 })
+    const map = L.map(el.current, { zoomControl: false, scrollWheelZoom: false, dragging: !L.Browser.mobile, attributionControl: false, minZoom: 9, maxZoom: 17 })
     L.control.zoom({ position: 'bottomright' }).addTo(map)
-    const mkTiles = () => L.tileLayer(tile(theme()), { attribution: '&copy; OpenStreetMap contributors &copy; CARTO', subdomains: 'abcd', maxZoom: 19 }).addTo(map).bringToBack()
-    let tiles = mkTiles()
-    const mo = new MutationObserver(() => { map.removeLayer(tiles); tiles = mkTiles(); st.current.redraw && st.current.redraw() })
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
     map.on('click', () => map.scrollWheelZoom.enable()).on('mouseout', () => map.scrollWheelZoom.disable())
     const ro = new ResizeObserver(() => map.invalidateSize()); ro.observe(el.current)
     map.fitBounds(ALL, { padding: [50, 50] })
@@ -40,7 +34,7 @@ export function TransferMap({ moves, sel, onSelect, cost }) {
       raf = requestAnimationFrame(loop)
     }
     if (!calm) raf = requestAnimationFrame(loop)
-    return () => { cancelAnimationFrame(raf); mo.disconnect(); ro.disconnect(); map.remove(); st.current = { trucks: [] } }
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); map.remove(); st.current = { trucks: [] } }
   }, [])
 
   useEffect(() => {
@@ -48,7 +42,7 @@ export function TransferMap({ moves, sel, onSelect, cost }) {
     if (!map) return
     const draw = () => {
       layer.clearLayers(); st.current.trucks = []
-      const casing = theme() === 'light' ? '#ffffff' : '#0b1018'
+      const casing = '#e5e7eb'
       Object.entries(SITES).forEach(([n, ll], i) => {
         const u = sum(moves.filter(m => m.to === n), m => m.u), on = sel === n, pts = arc(HUB, ll, BEND[i])
         if (u) L.circle(ll, { radius: 450 + Math.sqrt(u) * 80, color: '#10b981', weight: 1, fillColor: '#10b981', fillOpacity: .15, interactive: false }).addTo(layer)

@@ -215,3 +215,6 @@ tr.hl td{background:var(--brand2)}
 .ochip i{position:absolute;left:0;bottom:0;height:3px;background:var(--brand);transition:width .8s}
 .brand .lg{flex:none;background:#fff;border-radius:11px;padding:3px;box-shadow:0 2px 8px rgba(0,0,0,.2)}
 @media(max-width:820px){.tmap{height:350px}.tminfo{position:static;width:auto;margin-top:10px;backdrop-filter:none}.tmsum{max-width:calc(100% - 118px);font-size:12px;border-radius:12px}}
+
+/* Plain white map surface: no tiles, no API keys, no external requests */
+.tmap.leaflet-container,.tmap{background:#fff}
