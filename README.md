@@ -1,26 +1,25 @@
 # StockSave AI (frontend prototype)
 
-AI-powered inventory intelligence for FMCG distributors and retailers in Bangladesh. It finds stock that will expire before it can sell, estimates the loss in BDT, and recommends how to recover value.
+AI-powered inventory loss intelligence for FMCG distributors and retailers in Bangladesh. It finds stock that will not sell before it expires, estimates the loss in BDT, recommends corrective actions and records the real outcomes.
 
 Supports UN SDG 12.3 (reducing food loss along supply chains).
 
 ## Status
-Round 1 prototype. Runs entirely in the browser on sample data. The Django REST + PostgreSQL backend is planned and not yet built.
+Round 1 prototype. Everything runs in the browser on sample data and resets on refresh. The Django REST + PostgreSQL backend is planned and not yet built.
 
 ## Features
-- Prediction Center: 7/15/30-day demand forecasts with ranges, expiry-loss predictions (expected unsold units, chance, loss in BDT) and forecast accuracy measured on a 14-day holdout against a simple baseline
-- Dashboard with exposure, expired loss and recovered value kept as separate numbers
-- Batch-wise inventory with risk levels (sales velocity x days to expiry, FEFO allocation)
-- Rule-based recommendations (discount, bundle, supplier return, prioritise), each with a reason
-- What-If Simulator: compare discount levels and see the projected financial outcome
-- Stock Redistribution: transfer plans from the warehouse to outlets with spare demand (sample outlet data)
-- AI Assistant: English and Bangla questions answered from live inventory data (keyword-based, no LLM yet)
-- CSV import with column mapping and row validation
-- Loss Center: expiry, expired, slow-moving/dead stock, overstock, damaged stock and stock discrepancies, ranked by exposure weighted for urgency
-- Action Center: assign, set deadlines, record outcomes (confirmation before writing to the ledger)
+- Dashboard: exposure, expired loss, recovered value, demand forecast, priority actions, risk distribution, alerts
+- Inventory with batches, editable rows and product photos; CSV import with column mapping and validation
+- Loss Center: expiry, expired, slow-moving, dead stock, overstock, damaged stock and stock discrepancies
+- Recommendations, What-If Simulator and Stock Redistribution, each showing the numbers behind the advice
+- Action Center: suggested actions, assignees, deadlines and confirmed outcomes
 - Supplier claim documents (English and Bangla template, printable)
 - Recovery Ledger: prevented losses, supplier credit, write-offs and unresolved risk kept separate
-- Sales that deduct from the earliest-expiring batch first
+- AI Assistant answering English and Bangla questions from live data
+- Settings, light/dark theme
+
+## How it works
+Risk per batch uses FEFO allocation of expected demand (sales velocity x days to expiry). Exposure is the at-risk quantity at purchase cost. Estimated exposure, actual write-offs and recovered value are never mixed. The demand forecast is a weekly-pattern projection of sample sales, not a trained model.
 
 ## Run
 ```
@@ -30,7 +29,7 @@ npm run dev
 Build: `npm run build`. Deploy: import the repo in Vercel (framework preset: Vite).
 
 ## AI disclosure
-Claude (Anthropic) was used to help plan the architecture and generate code. The recommendation engine, simulator, redistribution planner and chat assistant are rule-based and make no external AI API calls. An LLM service layer is planned for a later version.
+Claude (Anthropic) was used to help plan the architecture and generate code. The recommendation engine, simulator, redistribution planner, forecast and chat assistant are rule-based and make no external AI API calls. An LLM layer is planned.
 
 ## License
 MIT
