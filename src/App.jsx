@@ -5,6 +5,7 @@ import { Predictions } from './predict.jsx'
 import { Dashboard } from './dashboard.jsx'
 import { Settings } from './settings.jsx'
 import { InventoryOverview } from './inventory-head.jsx'
+import { Background } from './bg.jsx'
 import { seed, analyse, recs, bdt, daysTo, sum } from './engine'
 
 function toThumb(file) {
@@ -303,6 +304,7 @@ export default function App() {
 
   return (
     <div className="app">
+      <Background />
       <header className="top">
         <Logo />
         <button className={'burger' + (open ? ' x' : '')} aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} onClick={() => setOpen(o => !o)}><span /><span /><span /></button>
