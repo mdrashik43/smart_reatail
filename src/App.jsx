@@ -1,10 +1,11 @@
-import { Fragment, useState, useEffect, useRef } from 'react'
+import { Fragment, useState, useEffect } from 'react'
 import { ImportPage, LossCenter, Actions, Claims, Ledger, CFG0 } from './loss'
 import { Simulator, Redistribution, Assistant } from './extra'
 import { Predictions } from './predict.jsx'
 import { Dashboard } from './dashboard.jsx'
 import { Settings } from './settings.jsx'
 import { InventoryOverview } from './inventory-head.jsx'
+import { Background } from './bg.jsx'
 import { seed, analyse, recs, bdt, daysTo, sum } from './engine'
 
 function toThumb(file) {
@@ -47,19 +48,20 @@ const ICONS = {
   settings: 'M12 9a3 3 0 100 6 3 3 0 000-6z M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M19 5l-2 2 M7 17l-2 2',
 }
 const Ico = ({ id }) => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[id]} /></svg>
-const BrandMark = () => <i className="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 20v-6h4v6M10 20V9h4v11M17 20V4h4v16M3 10l6-6 4 4 7-6M16 2h4v4" /></svg></i>
+const Logo = () => (
+  <span className="logo"><svg width="30" height="30" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="3" y="18" width="6" height="11" rx="1.5" fill="#34d399" /><rect x="12" y="12" width="6" height="17" rx="1.5" fill="#34d399" /><rect x="21" y="7" width="6" height="22" rx="1.5" fill="#34d399" /><path d="M3 12l8-6 6 3 11-7" stroke="#6ee7b7" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>StockSave <span>AI</span></span>
+)
 const COL = { High: 'var(--hi)', Medium: 'var(--md)', Low: 'var(--lo)', Safe: 'var(--ok)' }
 
 function useHash() {
-  const get = () => (location.hash || '#settings').slice(1)
+  const get = () => (location.hash || '#dashboard').slice(1)
   const [h, setH] = useState(get)
   useEffect(() => {
-    if (!location.hash) location.hash = 'settings'
     const f = () => setH(get())
     addEventListener('hashchange', f)
     return () => removeEventListener('hashchange', f)
   }, [])
-  return NAV.some(n => n[0] === h) ? h : 'settings'
+  return NAV.some(n => n[0] === h) ? h : 'dashboard'
 }
 
 function Num({ v, money }) {
@@ -132,15 +134,9 @@ const EMPTY = { img: '', name: '', cat: '', qty: '', cost: '', price: '', s30: '
 function Inventory({ products, onAdd, onDelete, onUpdate }) {
   const [open, setOpen] = useState(null)
   const [f, setF] = useState(EMPTY), [q, setQ] = useState(''), [msg, setMsg] = useState('')
-  const [showAdd, setShowAdd] = useState(false)
   const set = k => e => setF({ ...f, [k]: e.target.value })
   const rows = analyse(products).sort((a, b) => a.d - b.d)
     .filter(r => (r.p.name + r.p.sku + r.p.cat).toLowerCase().includes(q.toLowerCase()))
-  const stockValue = sum(products, p => sum(p.batches, b => b.qty * p.cost))
-  const inventoryUnits = sum(products, p => sum(p.batches, b => b.qty))
-  useEffect(() => {
-    if (showAdd) document.getElementById('add-product')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }, [showAdd])
   const submit = () => {
     const qty = +f.qty, cost = +f.cost, price = +f.price
     if (!f.name.trim() || qty < 1 || cost <= 0 || price < cost || !f.exp) {
@@ -148,21 +144,18 @@ function Inventory({ products, onAdd, onDelete, onUpdate }) {
       return
     }
     onAdd({ img: f.img, name: f.name.trim(), cat: f.cat || 'General', qty, cost, price, s30: +f.s30 || 0, exp: f.exp })
-    setF(EMPTY); setMsg(''); setShowAdd(false)
+    setF(EMPTY); setMsg('')
   }
   const field = (label, k, type = 'text', ph) => (
     <div><label>{label}</label><input type={type} min="0" placeholder={ph} value={f[k]} onChange={set(k)} /></div>
   )
-  const jumpToAdd = () => setShowAdd(true)
   return (
     <>
-      <div className="dh inventory-heading">
-        <div><h1>Inventory Overview</h1><p className="sub" style={{ margin: 0 }}>Batch-wise tracking with risk based on expiry, stock and sales velocity.</p></div>
-        <div className="inventory-actions"><a className="btn g" href="#import">Import CSV</a><button className="btn" onClick={jumpToAdd}>+ Add product</button></div>
-      </div>
-      <p className="inventory-total">Total Products: <b>{products.length}</b><span aria-hidden="true">|</span>Total Stock Value: <b>{bdt(stockValue)}</b><span aria-hidden="true">|</span>{inventoryUnits.toLocaleString('en-IN')} units</p>
-      {showAdd && <div className="card" id="add-product" style={{ marginBottom: 14 }}>
-        <div className="ch"><h2>Add product with first batch</h2><button className="btn g" onClick={() => setShowAdd(false)}>Cancel</button></div>
+      <div className="dh"><div><h1>Inventory</h1><p className="sub" style={{ margin: 0 }}>{products.length} products · {bdt(sum(products, p => sum(p.batches, b => b.qty * p.cost)))} stock value at cost. Risk is based on expiry, stock and sales velocity.</p></div>
+        <div className="actions" style={{ margin: 0 }}><a className="btn g" href="#import">Import CSV</a><button className="btn" onClick={() => document.getElementById('add-product')?.scrollIntoView({ behavior: 'smooth' })}>+ Add product</button></div></div>
+      <InventoryOverview products={products} />
+      <div className="card" id="add-product" style={{ marginBottom: 14 }}>
+        <h2>Add product with first batch</h2>
         <div className="form">
           {field('Name', 'name', 'text', 'Orange Juice 1L')}{field('Category', 'cat', 'text', 'Beverages')}
           {field('Quantity', 'qty', 'number')}{field('Unit cost (৳)', 'cost', 'number')}
@@ -172,12 +165,12 @@ function Inventory({ products, onAdd, onDelete, onUpdate }) {
           <div><button className="btn" onClick={submit}>Add product</button></div>
         </div>
         <div className="n">{msg}</div>
-      </div>}
+      </div>
       <div className="card">
         <input placeholder="Search by name, SKU or category" value={q} onChange={e => setQ(e.target.value)} style={{ maxWidth: 340, marginBottom: 10 }} />
         <div className="wrap">
           <table>
-            <thead><tr><th>Product</th><th>Batch no.</th><th>Qty</th><th>Expiry date</th><th>Risk level</th><th>Value at cost</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Product</th><th>Batch</th><th>Qty</th><th>Expiry</th><th>Risk</th><th>At risk</th><th>Exposure</th><th></th></tr></thead>
             <tbody>
               {rows.map(r => {
                 const k = r.p.id + r.b.no, isOpen = open === k
@@ -185,28 +178,24 @@ function Inventory({ products, onAdd, onDelete, onUpdate }) {
                 <Fragment key={k}>
                 <tr className={'clickable' + (isOpen ? ' open' : '')} onClick={() => setOpen(isOpen ? null : k)}>
                   <td><div className="pc"><Thumb src={r.p.img} name={r.p.name} /><div><b>{isOpen ? '▾' : '▸'} {r.p.name}</b><div className="n">{r.p.sku} · {r.p.cat}</div></div></div></td>
-                  <td>{r.b.no}</td><td>{r.b.qty.toLocaleString('en-IN')}</td>
+                  <td>{r.b.no}</td><td>{r.b.qty}</td>
                   <td>{r.b.exp}<div className="n">{r.d < 0 ? `expired ${-r.d}d ago` : `${r.d} days left`}</div></td>
-                  <td><Badge l={r.level} /></td><td>{bdt(r.b.qty * r.p.cost)}<div className="n">At risk: {r.atRisk} units · {bdt(r.exposure)}</div></td>
+                  <td><Badge l={r.level} /></td><td>{r.atRisk}</td><td>{bdt(r.exposure)}</td>
                   <td><button className="btn g" onClick={e => { e.stopPropagation(); onDelete(r.p.id) }}>Delete</button></td>
                 </tr>
-                {isOpen && <tr className="detail"><td colSpan="7"><EditPanel p={r.p} onSave={d => { onUpdate(r.p.id, d); setOpen(null) }} onClose={() => setOpen(null)} /></td></tr>}
+                {isOpen && <tr className="detail"><td colSpan="8"><EditPanel p={r.p} onSave={d => { onUpdate(r.p.id, d); setOpen(null) }} onClose={() => setOpen(null)} /></td></tr>}
                 </Fragment>
                 )})}
             </tbody>
           </table>
         </div>
       </div>
-      <details className="inventory-insights">
-        <summary>Warehouse and inventory insights</summary>
-        <InventoryOverview products={products} />
-      </details>
     </>
   )
 }
 
-function Recommendations({ products, cfg }) {
-  const list = recs(analyse(products), cfg)
+function Recommendations({ products }) {
+  const list = recs(analyse(products))
   return (
     <>
       <h1>Recommendations</h1>
@@ -219,97 +208,6 @@ function Recommendations({ products, cfg }) {
         </div>
       )) : <div className="card">Nothing at risk right now.</div>}
     </>
-  )
-}
-
-function PageSearch() {
-  const [query, setQuery] = useState('')
-  const [open, setOpen] = useState(false)
-  const [active, setActive] = useState(0)
-  const wrap = useRef(null)
-  const input = useRef(null)
-  const results = NAV.filter(([, label]) => label.toLowerCase().includes(query.trim().toLowerCase()))
-
-  useEffect(() => {
-    const closeOnOutsideClick = e => {
-      if (!wrap.current?.contains(e.target)) setOpen(false)
-    }
-    document.addEventListener('pointerdown', closeOnOutsideClick)
-    const focusSearch = e => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault()
-        input.current?.focus()
-      }
-    }
-    document.addEventListener('keydown', focusSearch)
-    return () => {
-      document.removeEventListener('pointerdown', closeOnOutsideClick)
-      document.removeEventListener('keydown', focusSearch)
-    }
-  }, [])
-
-  const select = id => {
-    location.hash = id
-    setQuery('')
-    setOpen(false)
-  }
-  const onKeyDown = e => {
-    if (e.key === 'Escape') {
-      setOpen(false)
-      return
-    }
-    if (e.key === 'ArrowDown' && query.trim() && results.length) {
-      e.preventDefault()
-      setOpen(true)
-      setActive(i => (i + 1) % results.length)
-    } else if (e.key === 'ArrowUp' && query.trim() && results.length) {
-      e.preventDefault()
-      setOpen(true)
-      setActive(i => (i - 1 + results.length) % results.length)
-    } else if (e.key === 'Enter' && query.trim() && results.length) {
-      e.preventDefault()
-      select(results[active]?.[0] || results[0][0])
-    }
-  }
-
-  return (
-    <div className="page-search" ref={wrap}>
-      <label className="search">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
-        <input
-          role="combobox"
-          ref={input}
-          aria-label="Search pages"
-          aria-expanded={open && query.length > 0}
-          aria-controls="page-search-results"
-          aria-activedescendant={open && results.length ? `page-result-${active}` : undefined}
-          placeholder="Search pages"
-          value={query}
-          onFocus={() => query && setOpen(true)}
-          onChange={e => { setQuery(e.target.value); setActive(0); setOpen(true) }}
-          onKeyDown={onKeyDown}
-        />
-        <kbd>Ctrl K</kbd>
-      </label>
-      {open && query && (
-        <div className="search-results" id="page-search-results" role="listbox" aria-label="Matching pages">
-          {results.length ? results.map(([id, label], index) => (
-            <a
-              id={`page-result-${index}`}
-              key={id}
-              href={'#' + id}
-              role="option"
-              aria-selected={index === active}
-              onMouseEnter={() => setActive(index)}
-              onClick={e => { e.preventDefault(); select(id) }}
-            >
-              <Ico id={id} /><span>{label}</span>
-              <small>{GROUPS.find(g => g[1].some(item => item[0] === id))[0]}</small>
-            </a>
-          )) : <div className="search-empty">No pages found</div>}
-        </div>
-      )}
-    </div>
   )
 }
 
@@ -361,58 +259,17 @@ function Sales({ products, sales, onSale }) {
 
 export default function App() {
   const page = useHash()
-  useEffect(() => {
-    const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const root = document.documentElement
-    let frame = 0
-    let x = '50%'
-    let y = '50%'
-    const reset = () => {
-      if (frame) cancelAnimationFrame(frame)
-      frame = 0
-      root.style.removeProperty('--pointer-x')
-      root.style.removeProperty('--pointer-y')
-    }
-    const move = event => {
-      if (motion.matches || event.pointerType === 'touch') return
-      x = `${Math.max(0, Math.min(100, event.clientX / window.innerWidth * 100))}%`
-      y = `${Math.max(0, Math.min(100, event.clientY / window.innerHeight * 100))}%`
-      if (!frame) frame = requestAnimationFrame(() => {
-        root.style.setProperty('--pointer-x', x)
-        root.style.setProperty('--pointer-y', y)
-        frame = 0
-      })
-    }
-    const motionChange = () => { if (motion.matches) reset() }
-    window.addEventListener('pointermove', move, { passive: true })
-    window.addEventListener('pointerleave', reset)
-    window.addEventListener('blur', reset)
-    motion.addEventListener('change', motionChange)
-    return () => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerleave', reset)
-      window.removeEventListener('blur', reset)
-      motion.removeEventListener('change', motionChange)
-      reset()
-    }
-  }, [])
-  const [expandedGroup, setExpandedGroup] = useState(() => GROUPS.find(([, items]) => items.some(([id]) => id === page))?.[0] || 'Overview')
+  const actG = GROUPS.find(g => g[1].some(i => i[0] === page))[0]
+  const [openG, setOpenG] = useState(() => [actG])
+  const [mini, setMini] = useState(false)
+  useEffect(() => { setOpenG(o => (o.includes(actG) ? o : [...o, actG])) }, [actG])
+  const toggleG = g => setOpenG(o => (o.includes(g) ? o.filter(x => x !== g) : [...o, g]))
   const [products, setProducts] = useState(seed)
   const [sales, setSales] = useState([])
   const [issues, setIssues] = useState([])
   const [actions, setActions] = useState([])
   const [ledger, setLedger] = useState([])
   const [cfg, setCfg] = useState(CFG0)
-  const [business, setBusiness] = useState({
-    companyName: 'ABC Distributor Ltd.',
-    warehouseLocation: 'Dhaka, Bangladesh',
-    notifications: { expiry: true, lowStock: true, claims: false },
-    users: [{ name: 'StockSave Admin', email: 'admin@stocksave.local', role: 'Owner' }],
-    integrations: { pos: false },
-  })
-  useEffect(() => {
-    setExpandedGroup(GROUPS.find(([, items]) => items.some(([id]) => id === page))?.[0] || 'Overview')
-  }, [page])
   const [open, setOpen] = useState(false)
   useEffect(() => {
     const k = e => e.key === 'Escape' && setOpen(false)
@@ -420,9 +277,10 @@ export default function App() {
     window.addEventListener('keydown', k)
     return () => { window.removeEventListener('keydown', k); document.body.style.overflow = '' }
   }, [open])
-  const [theme, setTheme] = useState(() => { try { return localStorage.getItem('ss-theme-v2') === 'dark' ? 'dark' : 'light' } catch { return 'light' } })
-  useEffect(() => { document.documentElement.dataset.theme = theme; try { localStorage.setItem('ss-theme-v2', theme) } catch { /* ignore */ } }, [theme])
-  const store = { products, setProducts, issues, setIssues, actions, setActions, ledger, setLedger, cfg, setCfg, business, setBusiness }
+  const [theme, setTheme] = useState(() => { try { return localStorage.getItem('ss-theme') === 'dark' ? 'dark' : 'light' } catch { return 'light' } })
+  useEffect(() => { document.documentElement.dataset.theme = theme; try { localStorage.setItem('ss-theme', theme) } catch { /* ignore */ } }, [theme])
+  const alertOn = analyse(products).some(r => r.level === 'High' || r.level === 'Expired')
+  const store = { products, setProducts, issues, setIssues, actions, setActions, ledger, setLedger, cfg, setCfg }
 
   const addProduct = p => setProducts(ps => {
     const id = Math.max(...ps.map(x => x.id), 0) + 1
@@ -438,13 +296,11 @@ export default function App() {
     const lv = Object.fromEntries(analyse(products).filter(r => r.p.id === pid).map(r => [r.b.no, r.level]))
     let left = qty
     const take = {}, made = []
-    const now = new Date()
-    const soldAt = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
     for (const b of live) {
       if (left <= 0) break
       const t = Math.min(left, b.qty)
       left -= t; take[b.no] = t
-      made.push({ id: crypto.randomUUID(), t: soldAt, n: p.name, b: b.no, q: t, d, rev: t * p.price * (1 - d / 100), rec: d > 0 && ['High', 'Medium', 'Low'].includes(lv[b.no]) })
+      made.push({ id: crypto.randomUUID(), t: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), n: p.name, b: b.no, q: t, d, rev: t * p.price * (1 - d / 100), rec: d > 0 && ['High', 'Medium', 'Low'].includes(lv[b.no]) })
     }
     setProducts(ps => ps.map(x => x.id !== pid ? x : { ...x, s30: x.s30 + qty, batches: x.batches.map(b => take[b.no] ? { ...b, qty: b.qty - take[b.no] } : b) }))
     setSales(s => [...made.reverse(), ...s])
@@ -452,47 +308,39 @@ export default function App() {
   }
 
   return (
-    <div className="app">
+    <div className={'app' + (mini ? ' mini' : '')}>
+      <Background />
       <header className="top">
-        <div className="logo"><BrandMark />StockSave <span>AI</span></div>
+        <Logo />
         <button className={'burger' + (open ? ' x' : '')} aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} onClick={() => setOpen(o => !o)}><span /><span /><span /></button>
       </header>
       <div className={'scrim' + (open ? ' on' : '')} onClick={() => setOpen(false)} />
-      <nav className={open ? 'open' : ''} aria-label="Main navigation">
-        <div className="logo"><BrandMark />StockSave <span>AI</span></div>
-        {GROUPS.map(([g, items]) => (
+      <nav className={open ? 'open' : ''}>
+        <div className="nh"><Logo /><button className="mini-t" aria-label={mini ? 'Expand sidebar' : 'Collapse sidebar'} title={mini ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => setMini(m => !m)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M11 17l-5-5 5-5 M18 17l-5-5 5-5" /></svg></button></div>
+        {GROUPS.map(([g, items]) => { const o = openG.includes(g); return (
           <div className={'grp' + (g === 'Intelligence' ? ' core' : '')} key={g}>
-            {g === 'Overview' ? <div className="gh">{g}</div> : (
-              <button className="gh group-toggle" aria-expanded={expandedGroup === g} onClick={() => setExpandedGroup(current => current === g ? '' : g)}>
-                <span>{g}</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
-              </button>
-            )}
-            {(g === 'Overview' || expandedGroup === g) && items.map(([id, label]) => <a key={id} href={'#' + id} onClick={() => setOpen(false)} className={id === page ? 'on' : ''}><Ico id={id} /><span>{label}</span></a>)}
+            <button className="gh" aria-expanded={o} onClick={() => toggleG(g)}><span>{g}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>
+            <div className={'gi' + (o ? '' : ' c')}><div>{items.map(([id, label]) => <a key={id} href={'#' + id} title={label} onClick={() => setOpen(false)} className={id === page ? 'on' : ''}><Ico id={id} /><span>{label}</span></a>)}</div></div>
           </div>
-        ))}
+        ) })}
+      <div className="promo"><svg width="64" height="30" viewBox="0 0 64 30" fill="none" aria-hidden="true"><path d="M2 26l14-10 10 6 16-14 8 4 12-10" stroke="#34d399" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg><b>Save More.<br />Waste Less.</b></div>
       <div className="theme" role="group" aria-label="Theme">
           {['light', 'dark'].map(t => <button key={t} className={t === theme ? 'on' : ''} aria-label={t + ' theme'} aria-pressed={t === theme} onClick={() => setTheme(t)}>{t === 'light' ? '☀' : '☾'}</button>)}
         </div>
       </nav>
       <main key={page}>
         <div className="topbar">
-          <div className="crumb">{GROUPS.find(g => g[1].some(i => i[0] === page))[0]} <span>/</span> <b>{NAV.find(n => n[0] === page)[1]}</b></div>
-          <div className="topbar-tools">
-            <PageSearch />
-            <span className="icon-button" role="img" aria-label="Notifications" title="Notifications">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>
-              <i aria-hidden="true" />
-            </span>
-            <span className="profile-button" role="img" aria-label="StockSave account">SS</span>
-          </div>
-        </div>
-        {page === 'dashboard' && <Dashboard products={products} sales={sales} cfg={cfg} />}
+        <label className="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
+          <input list="pg" aria-label="Search pages" placeholder="Search pages…" onChange={e => { const m = NAV.find(n => n[1].toLowerCase() === e.target.value.toLowerCase()); if (m) { location.hash = m[0]; e.target.value = '' } }} />
+          <datalist id="pg">{NAV.map(n => <option key={n[0]} value={n[1]} />)}</datalist></label>
+        <div className="tb-r"><a className="bell" href="#loss" aria-label={alertOn ? 'Open Loss Center: batches need attention' : 'Open Loss Center'}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 1112 0c0 6 2 7 2 7H4s2-1 2-7 M10 20a2 2 0 004 0" /></svg>{alertOn && <i />}</a><span className="avatar" role="img" aria-label="Signed in as DR">DR</span></div></div>
+        {page === 'dashboard' && <Dashboard products={products} sales={sales} />}
         {page === 'inventory' && <Inventory products={products} onAdd={addProduct} onDelete={delProduct} onUpdate={updateProduct} />}
-        {page === 'predictions' && <Predictions products={products} cfg={cfg} />}
-        {page === 'recommendations' && <Recommendations products={products} cfg={cfg} />}
+        {page === 'predictions' && <Predictions products={products} />}
+        {page === 'recommendations' && <Recommendations products={products} />}
         {page === 'simulator' && <Simulator products={products} />}
         {page === 'redistribution' && <Redistribution products={products} />}
-        {page === 'assistant' && <Assistant products={products} cfg={cfg} />}
+        {page === 'assistant' && <Assistant products={products} />}
         {page === 'import' && <ImportPage s={store} />}
         {page === 'loss' && <LossCenter s={store} />}
         {page === 'actions' && <Actions s={store} />}

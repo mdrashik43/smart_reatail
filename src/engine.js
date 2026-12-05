@@ -28,7 +28,11 @@ export function analyse(products){
   });
   return rows;
 }
+<<<<<<< HEAD
 export function recs(rows, cfg={slowPerDay:2.5}){
+=======
+export function recs(rows){
+>>>>>>> 843f546b2770011164e67e20e3ebbac2d7d161ac
   const out=[];
   rows.filter(r=>r.level!=='Safe'&&r.level!=='Expired').forEach(r=>{
     const {p,b,d,atRisk,ratio,vel}=r,why=`${b.qty} units of batch ${b.no} expire in ${d} days. At ${vel.toFixed(1)} units/day, only ~${r.sellable} will sell in time, leaving ${atRisk} at risk (${Math.round(ratio*100)}%), or ${bdt(r.exposure)} at cost.`;
@@ -37,7 +41,11 @@ export function recs(rows, cfg={slowPerDay:2.5}){
     if(d>14&&ratio>=.2){const depth=Math.max(5,Math.min(maxDepth,Math.round(ratio*45)));out.push({r,type:'Discount',title:`Discount ${p.name} by ${depth}% (${bdt(p.price*(1-depth/100))} per unit)`,why:why+` Discount is capped at ${maxDepth}% so the price stays above the ${bdt(p.cost)} unit cost.`})}
     if(d<=14||ratio<.2)out.push({r,type:'Prioritise',title:`Push ${p.name} batch ${b.no} to the front of sales`,why:why+` Selling it first (FEFO) and placing it at the counter is cheaper than discounting.`});
     const partner=rows.find(x=>x.p.cat!==p.cat&&x.level==='Safe'&&x.p.s30>=300);
+<<<<<<< HEAD
     if(vel<cfg.slowPerDay&&partner)out.push({r,type:'Bundle',title:`Bundle ${p.name} with ${partner.p.name}`,why:`${p.name} moves slowly (${vel.toFixed(1)}/day) while ${partner.p.name} is a fast mover (${(partner.p.s30/30).toFixed(0)}/day) with healthy shelf life. Bundling pulls the slow item along with the fast one. ${atRisk} units are at risk.`});
+=======
+    if(vel<2.5&&partner)out.push({r,type:'Bundle',title:`Bundle ${p.name} with ${partner.p.name}`,why:`${p.name} moves slowly (${vel.toFixed(1)}/day) while ${partner.p.name} is a fast mover (${(partner.p.s30/30).toFixed(0)}/day) with healthy shelf life. Bundling pulls the slow item along with the fast one. ${atRisk} units are at risk.`});
+>>>>>>> 843f546b2770011164e67e20e3ebbac2d7d161ac
   });
   return out;
 }

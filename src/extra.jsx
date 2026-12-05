@@ -9,12 +9,20 @@ const Mini = ({ k, v, n, cls }) => (
 const atRiskLive = products => analyse(products).filter(r => r.level !== 'Expired' && r.atRisk > 0).sort((a, b) => b.exposure - a.exposure)
 
 /* ---------- What-If Simulator ---------- */
+<<<<<<< HEAD
 export function Simulator({ products, compact = false }) {
   const rows = atRiskLive(products)
   const [key, setKey] = useState(''), [disc, setDisc] = useState(10), [el, setEl] = useState(3)
   const [hasRun, setHasRun] = useState(compact)
   const r = rows.find(x => x.p.id + x.b.no === key) || rows[0]
   if (!r) return compact ? <div className="card simulator-compact"><h2>What-if Simulator</h2><p className="n">No at-risk batches to simulate.</p></div> : <><h1>What-If Simulator</h1><div className="card">No at-risk batches to simulate.</div></>
+=======
+export function Simulator({ products }) {
+  const rows = atRiskLive(products)
+  const [key, setKey] = useState(''), [disc, setDisc] = useState(10), [el, setEl] = useState(3)
+  const r = rows.find(x => x.p.id + x.b.no === key) || rows[0]
+  if (!r) return <><h1>What-If Simulator</h1><div className="card">No at-risk batches to simulate.</div></>
+>>>>>>> 843f546b2770011164e67e20e3ebbac2d7d161ac
   const maxD = Math.floor((1 - r.p.cost / r.p.price) * 100)
   const sim = d => {
     const extra = r.vel * r.d * (el / 100) * d
@@ -26,6 +34,7 @@ export function Simulator({ products, compact = false }) {
   const steps = []
   for (let i = 0; i <= maxD; i += 5) steps.push(sim(i))
   const best = steps.reduce((a, b) => (b.net > a.net ? b : a), steps[0])
+<<<<<<< HEAD
   if (compact) return (
     <div className="card simulator-compact">
       <div className="ch"><h2>What-if Simulator</h2><a href="#simulator" className="n">Full simulator →</a></div>
@@ -44,6 +53,8 @@ export function Simulator({ products, compact = false }) {
       <p className="n" style={{ margin: '12px 0 0' }}>{r.d} days left · {r.vel.toFixed(1)} units/day · price floor {bdt(r.p.cost)}.</p>
     </div>
   )
+=======
+>>>>>>> 843f546b2770011164e67e20e3ebbac2d7d161ac
   return (
     <>
       <h1>What-If Simulator</h1>
@@ -142,7 +153,11 @@ const DIG = '০১২৩৪৫৬৭৮৯'
 const toBn = s => String(s).replace(/\d/g, d => DIG[d])
 const toEn = s => s.replace(/[০-৯]/g, d => DIG.indexOf(d))
 
+<<<<<<< HEAD
 function reply(q, products, cfg) {
+=======
+function reply(q, products) {
+>>>>>>> 843f546b2770011164e67e20e3ebbac2d7d161ac
   const bn = /[\u0980-\u09FF]/.test(q), t = toEn(q).toLowerCase()
   const rows = analyse(products), live = rows.filter(r => r.level !== 'Expired')
   const n = x => (bn ? toBn(x) : x), m = x => n(bdt(x))
@@ -155,14 +170,24 @@ function reply(q, products, cfg) {
     return head + '\n' + list.map(r => `• ${r.p.name} (${r.b.no}) – ${n(r.b.qty)} ${bn ? 'ইউনিট' : 'units'}, ${n(r.d)} ${bn ? 'দিন বাকি' : 'days left'}, ${bn ? 'ঝুঁকি' : 'at risk'} ${m(r.exposure)}`).join('\n')
   }
   if (has('discount', 'ডিসকাউন্ট')) {
+<<<<<<< HEAD
     const list = recs(rows, cfg).filter(x => x.type === 'Discount')
+=======
+    const list = recs(rows).filter(x => x.type === 'Discount')
+>>>>>>> 843f546b2770011164e67e20e3ebbac2d7d161ac
     if (!list.length) return bn ? 'এখন কোনো ব্যাচে ডিসকাউন্টের প্রয়োজন নেই।' : 'No batch needs a discount right now.'
     return (bn ? 'এই পণ্যগুলোতে ডিসকাউন্ট দেওয়া উচিত:' : 'I recommend these discounts:') + '\n' + list.map(x => '• ' + x.title).join('\n') + '\n' + (bn ? 'কারণ দেখতে AI Recommendations পেজ দেখুন।' : 'See AI Recommendations for the reasoning.')
   }
   if (has('slow', 'ধীর')) {
+<<<<<<< HEAD
     const list = products.filter(p => p.s30 / 30 < cfg.slowPerDay)
     if (!list.length) return bn ? 'কোনো ধীরগতির পণ্য নেই।' : 'No slow-moving products.'
     return (bn ? `ধীরগতির পণ্য (দিনে ${n(cfg.slowPerDay)}টির কম বিক্রি):` : `Slow-moving products (under ${cfg.slowPerDay} units/day):`) + '\n' + list.map(p => `• ${p.name} – ${n((p.s30 / 30).toFixed(1))}/${bn ? 'দিন' : 'day'}`).join('\n') + '\n' + (bn ? 'নতুন অর্ডার বন্ধ রাখুন এবং বান্ডেল অফার বিবেচনা করুন।' : 'Pause reordering and consider bundle offers.')
+=======
+    const list = products.filter(p => p.s30 / 30 < 2.5)
+    if (!list.length) return bn ? 'কোনো ধীরগতির পণ্য নেই।' : 'No slow-moving products.'
+    return (bn ? 'ধীরগতির পণ্য (দিনে ২.৫টির কম বিক্রি):' : 'Slow-moving products (under 2.5 units/day):') + '\n' + list.map(p => `• ${p.name} – ${n((p.s30 / 30).toFixed(1))}/${bn ? 'দিন' : 'day'}`).join('\n') + '\n' + (bn ? 'নতুন অর্ডার বন্ধ রাখুন এবং বান্ডেল অফার বিবেচনা করুন।' : 'Pause reordering and consider bundle offers.')
+>>>>>>> 843f546b2770011164e67e20e3ebbac2d7d161ac
   }
   if (has('risk', 'exposure', 'ঝুঁকি')) {
     const risky = live.filter(r => r.exposure > 0).sort((a, b) => b.exposure - a.exposure)
@@ -175,7 +200,11 @@ function reply(q, products, cfg) {
 
 const CHIPS = ['Which products are expiring within the next 15 days?', 'Which products should I discount?', 'How much inventory value is currently at risk?', 'What should I do with my slow-moving inventory?', 'আগামী ১৫ দিনের মধ্যে কোন পণ্যগুলোর মেয়াদ শেষ হবে?', 'কোন পণ্যগুলোতে ডিসকাউন্ট দেওয়া উচিত?']
 
+<<<<<<< HEAD
 export function Assistant({ products, cfg }) {
+=======
+export function Assistant({ products }) {
+>>>>>>> 843f546b2770011164e67e20e3ebbac2d7d161ac
   const [msgs, setMsgs] = useState([{ from: 'a', text: 'Hi! Ask me about your inventory in English or Bangla.\nআপনি ইংরেজি বা বাংলায় প্রশ্ন করতে পারেন।' }])
   const [q, setQ] = useState('')
   const end = useRef(null)
@@ -183,7 +212,11 @@ export function Assistant({ products, cfg }) {
   const ask = text => {
     const s = text.trim()
     if (!s) return
+<<<<<<< HEAD
     setMsgs(ms => [...ms, { from: 'u', text: s }, { from: 'a', text: reply(s, products, cfg) }])
+=======
+    setMsgs(ms => [...ms, { from: 'u', text: s }, { from: 'a', text: reply(s, products) }])
+>>>>>>> 843f546b2770011164e67e20e3ebbac2d7d161ac
     setQ('')
   }
   return (

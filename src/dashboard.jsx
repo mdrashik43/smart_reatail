@@ -3,7 +3,7 @@ import { analyse, recs, bdt, sum } from './engine'
 import { model, expiryRisk } from './predict'
 
 const COL = { High: 'var(--hi)', Medium: 'var(--md)', Low: 'var(--lo)', Safe: 'var(--ok)' }
-function Count({ v, percent = false }) {
+function Count({ v }) {
   const [n, setN] = useState(0)
   useEffect(() => {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) { setN(v); return }
@@ -12,19 +12,11 @@ function Count({ v, percent = false }) {
     r = requestAnimationFrame(f)
     return () => cancelAnimationFrame(r)
   }, [v])
-  return percent ? `${Math.round(n)}%` : bdt(n)
+  return bdt(n)
 }
-const KPI_PATHS = {
-  risk: 'M3 17l6-6 4 4 8-8M15 7h6v6',
-  loss: 'M3 3v18h18M7 14l4-4 4 4 6-7',
-  recovery: 'M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11zM9 12l2 2 4-4',
-}
-const Kpi = ({ k, v, n, share, c, on, percent, icon }) => (
-  <div className="card kpi" style={{ '--c': c || 'var(--brand)' }}>
-    <div className="kpi-top"><div className="k">{k}</div><span className="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={KPI_PATHS[icon]} /></svg></span></div>
-    <div className="v" style={c ? { color: c } : null}><Count v={v} percent={percent} /></div><div className="n">{n}</div>
-    {share != null && <div className="meter"><i style={{ width: (on ? Math.min(100, share) : 0) + '%', background: c || 'var(--brand)' }} /></div>}
-  </div>
+const Kpi = ({ k, v, n, share, c, on, dark }) => (
+  <div className={'card kpi' + (dark ? ' dark' : '')} style={{ '--c': c || 'var(--brand)' }}><div className="k">{k}</div><div className="v" style={c && !dark ? { color: c } : null}><Count v={v} /></div><div className="n">{n}</div>
+    {share != null && <div className="meter"><i style={{ width: (on ? Math.min(100, share) : 0) + '%', background: dark ? '#34d399' : c || 'var(--brand)' }} /></div>}</div>
 )
 
 function Forecast({ ms }) {
@@ -66,7 +58,7 @@ function Ring({ data, on }) {
   )
 }
 
-export function Dashboard({ products, sales, cfg }) {
+export function Dashboard({ products, sales }) {
   const [on, setOn] = useState(false)
   useEffect(() => { const r = requestAnimationFrame(() => setOn(true)); return () => cancelAnimationFrame(r) }, [])
   const rows = useMemo(() => analyse(products), [products]), live = rows.filter(r => r.level !== 'Expired')
@@ -75,62 +67,42 @@ export function Dashboard({ products, sales, cfg }) {
   const inv = sum(products, p => sum(p.batches, b => b.qty * p.cost)), exp = sum(live, r => r.exposure)
   const expired = rows.filter(r => r.level === 'Expired'), lostNow = sum(expired, r => r.exposure)
   const recovered = sum(sales.filter(s => s.rec), s => s.rev), predLoss = sum(risk, r => r.loss)
-  const recoveryRate = recovered + predLoss ? recovered / (recovered + predLoss) * 100 : 0
   const d30 = ms.map(x => x.m.demand(30)), mu = sum(d30, d => d.mu), sd = 1.28 * Math.sqrt(sum(d30, d => d.sd ** 2))
+  const byP = {}
+  live.forEach(r => { byP[r.p.name] = (byP[r.p.name] || 0) + r.exposure })
+  const top = Object.entries(byP).filter(e => e[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 5), mx = top[0] ? top[0][1] : 1
   const dist = ['High', 'Medium', 'Low', 'Safe'].map(l => [l, sum(live.filter(r => r.level === l), r => r.b.qty * r.p.cost)])
-  const todo = recs(rows, cfg).slice(0, 4)
+  const todo = recs(rows).slice(0, 4)
   const out = ms.filter(x => x.m.demand(7).mu > sum(x.p.batches, b => b.qty))
   const alerts = [
     expired.length && ['High', `${expired.length} expired batch${expired.length > 1 ? 'es' : ''}: ${bdt(lostNow)} lost. Remove from sale and check supplier credit.`],
     live.filter(r => r.level === 'High').length && ['High', `${live.filter(r => r.level === 'High').length} high-risk batches need action now.`],
     out.length && ['Medium', `${out.map(x => x.p.name).slice(0, 2).join(', ')}${out.length > 2 ? ' and more' : ''} may run out within 7 days.`],
   ].filter(Boolean)
+  const lead = todo[0]
   return (
     <>
-      <div className="dh">
-        <div><h1>Welcome back, Rashik! <span aria-hidden="true">👋</span></h1><p className="sub" style={{ margin: 0 }}>Here's what's happening with your inventory today.</p></div>
-        <span className="range-chip">Last 30 days</span>
-      </div>
+      <div className="dh"><div><h1>Welcome back, Rashik! 👋</h1><p className="sub" style={{ margin: 0 }}><span className="live"><i />Recalculated live</span> Here's what's happening with your inventory today. Sample data, generated daily history.</p></div><a className="btn" href="#recommendations">View recommendations</a></div>
       <div className="kpis">
-        <Kpi k="Inventory value at risk" v={exp} on={on} n={`${inv ? Math.round(exp / inv * 100) : 0}% of inventory exposed`} share={inv ? exp / inv * 100 : 0} c="var(--hi)" icon="risk" />
-        <Kpi k="Potential loss (next 30 days)" v={predLoss} on={on} n="forecast unsold stock at cost" share={inv ? predLoss / inv * 100 : 0} c="var(--lo)" icon="loss" />
-        <Kpi k="Recovery rate" v={recoveryRate} on={on} n={`${bdt(recovered)} recovered value`} c="var(--ok)" percent icon="recovery" />
+        <Kpi dark k="Value at risk" v={exp} on={on} n={`${inv ? Math.round(exp / inv * 100) : 0}% of inventory, not yet lost`} share={inv ? exp / inv * 100 : 0} c="var(--hi)" />
+        <Kpi k="Predicted expiry loss" v={predLoss} on={on} n="expected unsold units at cost" share={inv ? predLoss / inv * 100 : 0} c="var(--md)" />
+        <Kpi k="Recovered value" v={recovered} on={on} n="discounted sales of at-risk stock" c="var(--ok)" />
+        <Kpi k="Inventory value" v={inv} on={on} n={`${products.length} products, ${rows.length} batches`} />
       </div>
-      <div className="r2 dashboard-primary">
-        <div className="card"><div className="ch"><h2>AI prediction: inventory risk trend</h2><span className="n">Next 30 days: <b>{Math.round(mu).toLocaleString('en-IN')} units</b> ({Math.max(0, Math.round(mu - sd)).toLocaleString('en-IN')}–{Math.round(mu + sd).toLocaleString('en-IN')})</span></div>
+      <div className="r2">
+        <div className="card"><div className="ch"><h2>Demand forecast</h2><span className="n">Next 30 days: <b>{Math.round(mu).toLocaleString('en-IN')} units</b> ({Math.max(0, Math.round(mu - sd)).toLocaleString('en-IN')}–{Math.round(mu + sd).toLocaleString('en-IN')})</span></div>
           <Forecast ms={ms} />
           <div className="lg"><span><i style={{ background: 'var(--brand)' }} />Sales (sample history)</span><span><i style={{ background: 'var(--lo)' }} />Forecast</span><span><i style={{ background: 'var(--lo)', opacity: .25 }} />80% range</span></div></div>
-        <div className="card priority-card">
-          <div className="ch"><h2>Top priority actions</h2><a href="#actions" className="n">View all →</a></div>
-          {todo.length ? todo.slice(0, 3).map((x, i) => (
-            <div className="priority-row" key={i}>
-              <span className="priority-index">{i + 1}</span>
-              <div className="priority-copy"><b>{x.title}</b><span>{x.type} · {bdt(x.r.exposure)} at risk</span></div>
-              <span className={'b ' + x.r.level}>{x.r.level}</span>
-            </div>
-          )) : <p className="n">No priority actions right now.</p>}
-        </div>
+        <div className="card"><div className="ch"><h2>Top priority actions</h2><a href="#recommendations" className="n">View all</a></div>{todo.length ? todo.map((x, i) => <div className="li pa" key={i}><span className="dot" style={{ background: COL[x.r.level], marginTop: 6 }} /><div><p><b>{x.title}</b></p><span className="n">{x.type} · {x.r.d < 0 ? 'expired' : `${x.r.d} days left`}</span></div><b className="amt">{bdt(x.r.exposure)}</b></div>) : <p className="n">Nothing to do right now.</p>}</div>
       </div>
-      <div className="r2 dashboard-secondary">
-        <div className="card risk-distribution">
-          <div className="ch"><h2>Risk distribution</h2><a href="#loss" className="n">View details →</a></div>
-          <div className="risk-content"><Ring data={dist} on={on} /><div className="risk-legend">
-            {dist.map(([l, v]) => <div className="lr" key={l}><span><i className="dot" style={{ background: COL[l] }} />{l}</span><b>{bdt(v)}</b></div>)}
-          </div></div>
-        </div>
-        <div className="card ai-recommendation">
-          <div className="ai-recommendation-copy">
-            <span className="eyebrow">AI recommendation</span>
-            <h2>{todo[0]?.title || 'Your inventory is looking healthy'}</h2>
-            <p>{todo[0]?.why || 'No urgent actions are needed. Keep monitoring demand and expiry dates.'}</p>
-            <a className="btn" href="#recommendations">View action plan <span aria-hidden="true">→</span></a>
-          </div>
-          <div className="ai-bars" aria-hidden="true"><i /><i /><i /><i /><i /></div>
-        </div>
+      <div className="r2 eq">
+        <div className="card"><h2>Risk distribution</h2><div className="rd"><Ring data={dist} on={on} /><div>{dist.map(([l, v]) => <div className="lr" key={l}><span><i className="dot" style={{ background: COL[l] }} />{l}</span><b>{bdt(v)}</b></div>)}</div></div></div>
+        <div className="card aireco"><h2>AI recommendation</h2>{lead ? <><p><b>{lead.title}</b></p><p className="n">{lead.why}</p><a className="btn" href="#recommendations">View plan</a></> : <p>Nothing at risk right now. Stock is selling ahead of expiry.</p>}</div>
       </div>
-      {alerts.length > 0 && <div className="dashboard-alerts" aria-label="Inventory alerts">
-        {alerts.slice(0, 2).map((a, i) => <div className="li" key={i}><span className={'b ' + a[0]}>{a[0] === 'High' ? 'Critical' : 'Warning'}</span><p>{a[1]}</p></div>)}
-      </div>}
+      <div className="r2 eq">
+        <div className="card"><h2>Exposure by product</h2>{top.length ? top.map(([n, v]) => <div className="bar" key={n}><span>{n}</span><i style={{ width: (on ? Math.max(4, v / mx * 50) : 0) + '%', background: 'var(--navy)' }} /><span>{bdt(v)}</span></div>) : <p className="n">No exposure.</p>}</div>
+        <div className="card"><div className="ch"><h2>Alerts</h2></div>{alerts.length ? alerts.map((a, i) => <div className="li" key={i}><span className={'b ' + a[0] + (a[0] === 'High' ? ' pulse' : '')}>{a[0] === 'High' ? 'Critical' : 'Warning'}</span><p>{a[1]}</p></div>) : <p className="n">No alerts.</p>}</div>
+      </div>
     </>
   )
 }
