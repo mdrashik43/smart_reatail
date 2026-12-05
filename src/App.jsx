@@ -38,27 +38,43 @@ function Bg() {
   const ref = useRef(null)
   useEffect(() => {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const c = ref.current, x = c.getContext('2d')
+    const c = ref.current, x = c.getContext('2d'), m = { x: -999, y: -999 }
     let w = 0, h = 0, raf
-    const pts = Array.from({ length: 46 }, () => ({ x: Math.random(), y: Math.random(), vx: (Math.random() - 0.5) * 0.0004, vy: (Math.random() - 0.5) * 0.0004 }))
+    const pts = Array.from({ length: innerWidth < 820 ? 30 : 52 }, () => ({ x: Math.random(), y: Math.random(), vx: (Math.random() - 0.5) * 0.0004, vy: (Math.random() - 0.5) * 0.0004, ix: 0, iy: 0 }))
     const fit = () => { w = c.width = innerWidth; h = c.height = innerHeight }
+    const mv = e => { m.x = e.clientX; m.y = e.clientY }
+    const out = () => { m.x = m.y = -999 }
+    const down = e => {
+      mv(e)
+      pts.forEach(p => { const dx = p.x * w - e.clientX, dy = p.y * h - e.clientY, d = Math.hypot(dx, dy) || 1; if (d < 240) { const k = (1 - d / 240) * 0.012; p.ix += dx / d * k; p.iy += dy / d * k } })
+    }
+    const up = e => { if (e.pointerType === 'touch') out() }
     fit(); addEventListener('resize', fit)
+    addEventListener('pointermove', mv, { passive: true }); addEventListener('pointerdown', down); addEventListener('pointerup', up); document.addEventListener('pointerleave', out)
     const tick = () => {
       const k = getComputedStyle(document.documentElement).getPropertyValue('--brand').trim() || '#2dd4bf'
       x.clearRect(0, 0, w, h)
-      pts.forEach(p => { p.x = (p.x + p.vx + 1) % 1; p.y = (p.y + p.vy + 1) % 1 })
       x.strokeStyle = k; x.fillStyle = k
+      if (m.x > 0) { x.globalAlpha = 0.07; x.beginPath(); x.arc(m.x, m.y, 90, 0, 7); x.fill() }
+      pts.forEach(p => {
+        const dx = m.x - p.x * w, dy = m.y - p.y * h, d = Math.hypot(dx, dy)
+        if (d < 190 && d > 1) { p.ix += (dx / d) * 0.0001 * (1 - d / 190); p.iy += (dy / d) * 0.0001 * (1 - d / 190) }
+        p.ix *= 0.92; p.iy *= 0.92
+        p.x = (p.x + p.vx + p.ix + 1) % 1; p.y = (p.y + p.vy + p.iy + 1) % 1
+      })
       for (let i = 0; i < pts.length; i++) {
+        const a = pts[i], ax = a.x * w, ay = a.y * h, dm = Math.hypot(m.x - ax, m.y - ay)
         for (let j = i + 1; j < pts.length; j++) {
-          const dx = (pts[i].x - pts[j].x) * w, dy = (pts[i].y - pts[j].y) * h, d = Math.hypot(dx, dy)
-          if (d < 150) { x.globalAlpha = 0.16 * (1 - d / 150); x.beginPath(); x.moveTo(pts[i].x * w, pts[i].y * h); x.lineTo(pts[j].x * w, pts[j].y * h); x.stroke() }
+          const d = Math.hypot(ax - pts[j].x * w, ay - pts[j].y * h)
+          if (d < 150) { x.globalAlpha = 0.16 * (1 - d / 150); x.beginPath(); x.moveTo(ax, ay); x.lineTo(pts[j].x * w, pts[j].y * h); x.stroke() }
         }
-        x.globalAlpha = 0.5; x.beginPath(); x.arc(pts[i].x * w, pts[i].y * h, 2, 0, 7); x.fill()
+        if (dm < 190) { x.globalAlpha = 0.5 * (1 - dm / 190); x.lineWidth = 1.4; x.beginPath(); x.moveTo(ax, ay); x.lineTo(m.x, m.y); x.stroke(); x.lineWidth = 1 }
+        x.globalAlpha = dm < 190 ? 0.9 : 0.5; x.beginPath(); x.arc(ax, ay, dm < 190 ? 3 : 2, 0, 7); x.fill()
       }
       raf = requestAnimationFrame(tick)
     }
     tick()
-    return () => { cancelAnimationFrame(raf); removeEventListener('resize', fit) }
+    return () => { cancelAnimationFrame(raf); removeEventListener('resize', fit); removeEventListener('pointermove', mv); removeEventListener('pointerdown', down); removeEventListener('pointerup', up); document.removeEventListener('pointerleave', out) }
   }, [])
   return <canvas ref={ref} className="bgc" aria-hidden="true" />
 }
@@ -72,7 +88,7 @@ function Sidebar({ page, col, setCol, theme, setTheme, mob, open, onClose }) {
   return (
     <aside id="sidemenu" className={'side' + (col && !mob ? ' col' : '') + (open ? ' open' : '')} aria-label="Main menu">
       <div className="brand">
-        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" strokeWidth="2.4" style={{ stroke: 'var(--brand)', flex: 'none' }}><path d="M4 20V10M10 20V4M16 20v-8M22 20H2" /></svg>
+        <img className="lg" src="/logo.png" alt="StockSave AI logo" width="36" height="36" />
         <span className="nm">StockSave <span className="ai">AI</span></span>
         {mob
           ? <button className="iconbtn sm" onClick={onClose} aria-label="Close menu">✕</button>

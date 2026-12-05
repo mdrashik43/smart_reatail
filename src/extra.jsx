@@ -1,3 +1,4 @@
+import { TransferMap } from './transfermap'
 import { useState, useRef, useEffect } from 'react'
 import { analyse, recs, bdt, sum } from './engine'
 
@@ -88,6 +89,7 @@ const OUTLETS = [
 const TRANSFER = 1.5
 
 export function Redistribution({ products }) {
+  const [sel, setSel] = useState(null)
   const moves = [], left = []
   atRiskLive(products).forEach(r => {
     let rem = r.atRisk
@@ -114,11 +116,26 @@ export function Redistribution({ products }) {
         <Mini k="Net benefit" v={bdt(saved - cost)} n="protected minus transfer" cls="ok" />
       </div>
       <div className="card" style={{ marginBottom: 14 }}>
+        <div className="hd"><h2>Transfer map</h2><span className="vl">Sample locations in Dhaka</span></div>
+        <TransferMap moves={moves} sel={sel} onSelect={setSel} cost={TRANSFER} />
+        <div className="ochips">
+          {OUTLETS.map(([n]) => {
+            const mm = moves.filter(m => m.to === n), u = sum(mm, m => m.u)
+            return (
+              <button key={n} className={'ochip' + (sel === n ? ' on' : '')} aria-pressed={sel === n} onClick={() => setSel(sel === n ? null : n)}>
+                <span>{n}</span><b>{u} units</b><span className="n">{mm.length} transfer{mm.length === 1 ? '' : 's'}</span><i style={{ width: (units ? u / units * 100 : 0) + '%' }} />
+              </button>
+            )
+          })}
+        </div>
+        <p className="n" style={{ marginTop: 8 }}>Drag to pan, use + / − to zoom, tap an outlet for details. On phones, use two fingers to move the map. Pin positions are sample locations.</p>
+      </div>
+      <div className="card" style={{ marginBottom: 14 }}>
         <h2>Recommended transfers</h2>
         <div className="wrap"><table>
           <thead><tr><th>Product</th><th>Batch</th><th>Risk</th><th>Send to</th><th>Units</th><th>Value protected</th><th>Transfer cost</th></tr></thead>
           <tbody>{moves.length ? moves.map((m, i) => (
-            <tr key={i}><td><b>{m.r.p.name}</b><div className="n">{m.r.d} days left</div></td><td>{m.r.b.no}</td><td><Badge l={m.r.level} /></td><td>{m.to}</td><td>{m.u}</td><td>{bdt(m.u * m.r.p.cost)}</td><td>{bdt(m.u * TRANSFER)}</td></tr>
+            <tr key={i} className={sel === m.to ? 'hl' : ''}><td><b>{m.r.p.name}</b><div className="n">{m.r.d} days left</div></td><td>{m.r.b.no}</td><td><Badge l={m.r.level} /></td><td><button className="lk" onClick={() => setSel(sel === m.to ? null : m.to)}>{m.to}</button></td><td>{m.u}</td><td>{bdt(m.u * m.r.p.cost)}</td><td>{bdt(m.u * TRANSFER)}</td></tr>
           )) : <tr><td colSpan="7" className="n">No transfers needed.</td></tr>}</tbody>
         </table></div>
       </div>
