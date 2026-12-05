@@ -850,3 +850,39 @@ tbody tr:nth-child(6){animation-delay:.125s}
 .grp.core .group-toggle{color:var(--brand)}
 :root[data-theme="light"] nav a.on{background:#087f5b;color:#fff;box-shadow:inset 3px 0 0 #34d399}
 :root[data-theme="light"] nav a.on::after{content:none}
+body{isolation:isolate}
+body::before{
+  content:"";
+  position:fixed;
+  inset:-18%;
+  z-index:0;
+  pointer-events:none;
+  background:
+    radial-gradient(ellipse at 18% 24%,rgba(16,185,129,.1),transparent 34%),
+    radial-gradient(ellipse at 78% 68%,rgba(59,130,246,.06),transparent 36%);
+  opacity:.75;
+  transform:translate3d(-1.5%, -1%, 0) scale(1);
+  animation:ss-background-drift 28s ease-in-out infinite alternate;
+}
+.app{position:relative;z-index:1}
+@keyframes ss-background-drift{
+  from{transform:translate3d(-1.5%, -1%, 0) scale(1)}
+  to{transform:translate3d(1.5%, 1%, 0) scale(1.04)}
+}
+:root[data-theme="dark"] body::before{
+  background:
+    radial-gradient(ellipse at 18% 24%,rgba(45,212,191,.12),transparent 34%),
+    radial-gradient(ellipse at 78% 68%,rgba(59,130,246,.075),transparent 36%);
+}
+body::after{
+  content:"";
+  position:fixed;
+  inset:0;
+  z-index:0;
+  pointer-events:none;
+  background:radial-gradient(380px 300px at var(--pointer-x,50%) var(--pointer-y,50%),rgba(16,185,129,.1),transparent 72%);
+}
+:root[data-theme="dark"] body::after{
+  background:radial-gradient(380px 300px at var(--pointer-x,50%) var(--pointer-y,50%),rgba(45,212,191,.12),transparent 72%);
+}
+@media(prefers-reduced-motion:reduce){body::after{display:none}}

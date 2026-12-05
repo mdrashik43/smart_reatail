@@ -361,6 +361,41 @@ function Sales({ products, sales, onSale }) {
 
 export default function App() {
   const page = useHash()
+  useEffect(() => {
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const root = document.documentElement
+    let frame = 0
+    let x = '50%'
+    let y = '50%'
+    const reset = () => {
+      if (frame) cancelAnimationFrame(frame)
+      frame = 0
+      root.style.removeProperty('--pointer-x')
+      root.style.removeProperty('--pointer-y')
+    }
+    const move = event => {
+      if (motion.matches || event.pointerType === 'touch') return
+      x = `${Math.max(0, Math.min(100, event.clientX / window.innerWidth * 100))}%`
+      y = `${Math.max(0, Math.min(100, event.clientY / window.innerHeight * 100))}%`
+      if (!frame) frame = requestAnimationFrame(() => {
+        root.style.setProperty('--pointer-x', x)
+        root.style.setProperty('--pointer-y', y)
+        frame = 0
+      })
+    }
+    const motionChange = () => { if (motion.matches) reset() }
+    window.addEventListener('pointermove', move, { passive: true })
+    window.addEventListener('pointerleave', reset)
+    window.addEventListener('blur', reset)
+    motion.addEventListener('change', motionChange)
+    return () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerleave', reset)
+      window.removeEventListener('blur', reset)
+      motion.removeEventListener('change', motionChange)
+      reset()
+    }
+  }, [])
   const [expandedGroup, setExpandedGroup] = useState(() => GROUPS.find(([, items]) => items.some(([id]) => id === page))?.[0] || 'Overview')
   const [products, setProducts] = useState(seed)
   const [sales, setSales] = useState([])
