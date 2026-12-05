@@ -1,3 +1,4 @@
+import { RouteMap } from './routemap.jsx'
 import { useState, useRef, useEffect } from 'react'
 import { analyse, recs, bdt, sum } from './engine'
 
@@ -97,6 +98,7 @@ export function Redistribution({ products }) {
         <Mini k="Transfer cost" v={bdt(cost)} n="estimated" />
         <Mini k="Net benefit" v={bdt(saved - cost)} n="protected minus transfer" cls="ok" />
       </div>
+      <RouteMap moves={moves} />
       <div className="card" style={{ marginBottom: 14 }}>
         <h2>Recommended transfers</h2>
         <div className="wrap"><table>
